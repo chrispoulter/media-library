@@ -1,5 +1,5 @@
-appId: com.example.electronreactstarter
-productName: Desktop Starter
+appId: com.chrispoulter.medialibrary.starter
+productName: Media Library
 directories:
   output: dist
   buildResources: build

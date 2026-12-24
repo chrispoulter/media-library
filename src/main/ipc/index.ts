@@ -1,4 +1,5 @@
-import { app, ipcMain, type WebContents } from 'electron';
+import { app, dialog, ipcMain, type WebContents } from 'electron';
+import type { LibraryService } from '../services/library.service';
 import { z } from 'zod';
 import { channels } from '../../shared/contracts';
 import type { SettingsService } from '../services/settings.service';
@@ -8,6 +9,7 @@ import { assertTrustedSender } from '../app/security';
 
 export function registerHandlers(deps: {
   settings: SettingsService;
+  library: LibraryService;
   updates: UpdateService;
   getContents: () => WebContents | undefined;
   rendererFile: string;
@@ -20,7 +22,36 @@ export function registerHandlers(deps: {
     });
   };
   handle(channels.settingsGet, () => deps.settings.get());
-  handle(channels.settingsSave, (input) => deps.settings.save(input));
+  handle(channels.settingsSave, (input) => {
+    const before = deps.settings.get();
+    const after = deps.settings.save(input);
+    if (
+      before.moviesDirectory !== after.moviesDirectory ||
+      before.tvShowsDirectory !== after.tvShowsDirectory
+    )
+      void deps.library.refresh();
+    return after;
+  });
+  handle(channels.libraryGet, () => deps.library.get());
+  handle(channels.libraryRefresh, (input) => {
+    void deps.library.refresh(z.boolean().parse(input));
+  });
+  handle(channels.libraryPlay, (input) =>
+    deps.library.play(
+      z
+        .string()
+        .regex(/^[a-f0-9]{32}$/)
+        .parse(input),
+    ),
+  );
+  handle(channels.selectDirectory, async () => {
+    const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });
+    return result.canceled ? undefined : result.filePaths[0];
+  });
+  handle(channels.tokenGet, () => deps.library.hasToken());
+  handle(channels.tokenSet, (input) =>
+    deps.library.setToken(z.string().trim().max(4096).parse(input)),
+  );
   handle(channels.appInfo, () => ({
     name: app.getName(),
     version: app.getVersion(),

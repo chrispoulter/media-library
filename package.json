@@ -1,7 +1,7 @@
 {
   "name": "electron-react-starter",
   "version": "0.1.0",
-  "description": "Reusable Electron + React desktop application starter",
+  "description": "Local movie and TV media library built with Electron and React",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
@@ -69,5 +69,5 @@
   "engines": {
     "node": ">=24.0.0"
   },
-  "productName": "Desktop Starter"
+  "productName": "Media Library"
 }

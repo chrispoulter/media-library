@@ -1,5 +1,5 @@
 // Main-process adapter. Store only the returned ciphertext, never the plaintext.
-// No credentials are needed by the starter itself.
+// Used for the optional TMDB API read access token.
 import { safeStorage } from 'electron';
 
 function requireEncryption() {

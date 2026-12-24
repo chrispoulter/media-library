@@ -6,6 +6,8 @@ import { initLogger, log } from './infrastructure/logger';
 import { SettingsService } from './services/settings.service';
 import { UpdateService } from './services/update.service';
 import { createWindow } from './app/window';
+import { LibraryService } from './services/library.service';
+import { channels } from '../shared/contracts';
 import { registerHandlers } from './ipc';
 
 app.setName(appConfig.name);
@@ -37,8 +39,13 @@ else {
       app.setAppUserModelId(appConfig.id);
       const settings = new SettingsService();
       const updates = new UpdateService();
+      const library = new LibraryService(settings, (snapshot) => {
+        if (window && !window.isDestroyed())
+          window.webContents.send(channels.libraryChanged, snapshot);
+      });
       registerHandlers({
         settings,
+        library,
         updates,
         getContents: () => window?.webContents,
         rendererFile,
@@ -51,6 +58,7 @@ else {
         });
       };
       open();
+      void library.refresh();
       if (app.isPackaged) setTimeout(() => void updates.check(), 5000);
       app.on('activate', () => {
         if (!window) open();

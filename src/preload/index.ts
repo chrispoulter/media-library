@@ -1,7 +1,23 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { channels, type DesktopApi, type UpdateState } from '../shared/contracts';
 
+import type { LibrarySnapshot } from '../shared/library';
+
 const api: DesktopApi = {
+  library: {
+    get: () => ipcRenderer.invoke(channels.libraryGet),
+    refresh: (force = false) => ipcRenderer.invoke(channels.libraryRefresh, force),
+    play: (id) => ipcRenderer.invoke(channels.libraryPlay, id),
+    selectDirectory: () => ipcRenderer.invoke(channels.selectDirectory),
+    hasToken: () => ipcRenderer.invoke(channels.tokenGet),
+    setToken: (token) => ipcRenderer.invoke(channels.tokenSet, token),
+    subscribe: (listener) => {
+      const wrapper = (_event: Electron.IpcRendererEvent, state: LibrarySnapshot) =>
+        listener(state);
+      ipcRenderer.on(channels.libraryChanged, wrapper);
+      return () => ipcRenderer.removeListener(channels.libraryChanged, wrapper);
+    },
+  },
   settings: {
     get: () => ipcRenderer.invoke(channels.settingsGet),
     save: (settings) => ipcRenderer.invoke(channels.settingsSave, settings),

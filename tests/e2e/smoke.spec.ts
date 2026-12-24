@@ -1,27 +1,46 @@
 import { _electron, expect, test } from '@playwright/test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-test('launches, saves settings, and restores them after restart', async () => {
+
+test('scans media, browses episodes, and restores settings after restart', async () => {
   const userData = await mkdtemp(join(tmpdir(), 'electron-starter-'));
+  const movies = join(userData, 'movies');
+  const tv = join(userData, 'tv');
+  await mkdir(movies);
+  await mkdir(tv);
+  await writeFile(join(movies, 'Example.Movie.2024.mkv'), '');
+  await writeFile(join(tv, 'Sample.Show.S01E02.Second.mkv'), '');
   const launch = () =>
     _electron.launch({ args: ['.'], env: { ...process.env, STARTER_TEST_USER_DATA: userData } });
-  let app = await launch();
+  let app: Awaited<ReturnType<typeof launch>> | undefined;
   try {
+    app = await launch();
     let page = await app.firstWindow();
-    await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Recently added' })).toBeVisible();
     await page.getByRole('link', { name: 'Settings', exact: true }).click();
     await page.getByLabel('Theme').selectOption('dark');
-    await page.getByLabel('Display name').fill('Test user');
+    await page.getByLabel('Movies folder').fill(movies);
+    await page.getByLabel('TV shows folder').fill(tv);
     await page.getByRole('button', { name: 'Save settings' }).click();
     await expect(page.getByText('Settings saved')).toBeVisible();
     await expect(page.locator('html')).toHaveClass(/dark/);
+    await page.getByRole('link', { name: 'Movies', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Example Movie' })).toBeVisible();
+    await page.getByLabel('Search library').fill('not found');
+    await expect(page.getByRole('heading', { name: 'No matching titles' })).toBeVisible();
+    await page.getByRole('link', { name: 'TV shows', exact: true }).click();
+    await page.getByRole('link', { name: /Sample Show/ }).click();
+    await expect(page.getByRole('heading', { name: 'Season 1' })).toBeVisible();
+    await expect(page.getByText('Second', { exact: true })).toBeVisible();
     await app.close();
     app = await launch();
     page = await app.firstWindow();
-    await expect(page.getByRole('heading', { name: 'Welcome, Test user' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Example Movie' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sample Show' })).toBeVisible();
+    await expect(page.locator('html')).toHaveClass(/dark/);
   } finally {
-    await app.close().catch(() => undefined);
+    await app?.close().catch(() => undefined);
     await rm(userData, { recursive: true, force: true });
   }
 });

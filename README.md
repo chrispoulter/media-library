@@ -1,6 +1,17 @@
-# Electron React Starter
+# Media Library — Electron React Starter
 
-A reusable, Windows-first, cross-platform-capable Electron desktop application starter. The renderer is a React SPA; the Electron main process is the local backend. A minimal settings feature demonstrates the full application flow without introducing an HTTP server or database.
+A Windows-first media library built on the reusable Electron React starter. The renderer is a React SPA; the Electron main process is the local backend. No HTTP server or database is required.
+
+## Using Media Library
+
+1. Run `npm ci` and `npm run dev`.
+2. Open Settings, choose your Movies and TV shows folders, and save. The app recursively scans supported local video files.
+3. Browse Movies, TV shows or the 30 most recently modified titles. Search or sort by title/date. Open a title to view details, seasons and episodes; use Play to launch your OS default player.
+4. Optionally paste your TMDB **API Read Access Token** (Bearer token, not the short v3 API key) under Settings. Posters, descriptions and release years are retrieved automatically. Fetch missing metadata or refresh all metadata manually. No token is required to browse or play local files.
+
+Supported examples: `Example Movie (2024).mkv`, `Example.Movie.2024.1080p.mp4`, `Example.Show.S01E02.mkv`, `Example Show/Season 1/S01E02.mp4`. TV grouping is based on the parsed show name. Files without recognised episode numbering are skipped with a warning; symlinks are skipped. Date ordering uses filesystem modification time, not the date a file was copied. Metadata matching uses TMDB search results and can be inaccurate for ambiguous names. Artwork URLs/metadata are cached locally; poster images are loaded from TMDB. This is a separate app identity from the original Media Library and does not import its settings or cache.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ## Stack
 
@@ -14,7 +25,7 @@ The lockfile pins the tested dependency resolution. Keep Electron current and re
 
 ## Start a new application
 
-1. Create a repository from this template, or clone it.
+1. Create a repository from this template, or clone it. To start without the Media Library feature, use the pre-feature starter commit `f121210` or remove the library feature, routes and corresponding main/preload/shared contracts.
 2. Install Node.js 24 LTS and npm; Git and VS Code are recommended.
 3. Set a unique application identity before releasing to users:
 
@@ -86,9 +97,9 @@ The included button is a small local shadcn-style primitive, not a complete gene
 Packaged applications use Electron's OS-standard user-data path. Development is isolated under a separate app-data folder. Settings, window geometry and log files are independent files.
 
 - Sandbox and context isolation are enabled, Node integration is disabled, navigation/popups and permission requests are denied by default.
-- The packaged renderer has a restrictive CSP. The development-only CSP allows Vite fast-refresh/HMR.
+- The packaged renderer has a restrictive CSP, allowing images from TMDB only in addition to local resources. The development-only CSP allows Vite fast-refresh/HMR.
 - Only explicitly exposed IPC methods cross the preload bridge. Validate inputs in the main process; TypeScript types alone are not validation.
-- The credential adapter demonstrates safeStorage encrypted strings; the app does not need credentials, so it does not persist any. It refuses insecure Linux basic-text fallback. Integrate with a suitable local persistence store when needed.
+- The TMDB read access token is encrypted using safeStorage and stored separately from ordinary settings. The adapter refuses insecure Linux basic-text fallback. The token is not returned to the renderer. TMDB receives media titles and movie years, never local paths.
 - Do not send tokens through logs or embed secrets in the renderer bundle. No telemetry is enabled.
 - Log rotation is size-based; the app exposes its log folder. Review retention/privacy requirements per project.
 - Background tasks should be cancellable and kept off the UI thread. Add database access only if requirements justify it.
@@ -114,7 +125,7 @@ App checks for updates at launch after five seconds. The user chooses when to do
 
 ## Validation
 
-The template includes unit tests for settings validation and trusted sender URL matching, a component interaction test and a Playwright test for saving preferences and restoring them after restart. The Playwright Electron API is experimental; desktop smoke tests require a suitable desktop environment. Real signed release and update acceptance tests need the target OS and signing credentials.
+The template includes unit tests for settings validation, trusted sender URL matching, filename parsing, recursive scanning and path containment, a component interaction test and a Playwright test for scanning movies/TV, browsing and restoring preferences after restart. The automated tests do not call TMDB or launch external media players. The Playwright Electron API is experimental; desktop smoke tests require a suitable desktop environment. Real signed release and update acceptance tests need the target OS and signing credentials.
 
 ## License
 

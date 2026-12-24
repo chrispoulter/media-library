@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
@@ -42,22 +44,51 @@ export function SettingsForm({ settings }: { settings: Settings }) {
           <option value="dark">Dark</option>
         </select>
       </div>
-      <div className="space-y-2">
-        <label htmlFor="displayName" className="text-sm font-medium">
-          Display name
-        </label>
-        <input
-          id="displayName"
-          placeholder="Optional"
-          className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-          {...form.register('displayName')}
-        />
-        {form.formState.errors.displayName && (
-          <p role="alert" className="text-sm text-red-500">
-            {form.formState.errors.displayName.message}
-          </p>
-        )}
-      </div>
+      <h2 className="border-t border-border pt-4 font-semibold">Media folders</h2>
+      {(
+        [
+          { key: 'moviesDirectory', label: 'Movies folder' },
+          { key: 'tvShowsDirectory', label: 'TV shows folder' },
+        ] as const
+      ).map(({ key, label }) => (
+        <div key={key} className="space-y-2">
+          <label htmlFor={key} className="text-sm font-medium">
+            {label}
+          </label>
+          <div className="flex gap-2">
+            <input
+              id={key}
+              className="min-w-0 flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm"
+              placeholder="Choose or enter a folder path"
+              {...form.register(key)}
+            />
+            <Button
+              variant="outline"
+              onClick={async () => {
+                try {
+                  const path = await window.api.library.selectDirectory();
+                  if (path) form.setValue(key, path, { shouldDirty: true });
+                } catch {
+                  toast.error('Could not open folder picker.');
+                }
+              }}
+            >
+              Browse
+            </Button>
+            <Button variant="ghost" onClick={() => form.setValue(key, '', { shouldDirty: true })}>
+              Clear
+            </Button>
+          </div>
+          {form.formState.errors[key] && (
+            <p role="alert" className="text-sm text-red-500">
+              {form.formState.errors[key]?.message}
+            </p>
+          )}
+        </div>
+      ))}
+      <p className="text-xs text-muted-foreground">
+        Folders are scanned recursively after saving. TV filenames should include S01E01 or 1x01.
+      </p>
       <div className="flex justify-end">
         <Button type="submit" disabled={save.isPending || !form.formState.isDirty}>
           {save.isPending ? 'Saving…' : 'Save settings'}
@@ -85,6 +116,7 @@ export function SettingsPage() {
       ) : (
         <SettingsForm settings={query.data} />
       )}
+      <MetadataSettings />
       <UpdateCard />
       <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="font-semibold">Diagnostics</h2>
@@ -102,5 +134,93 @@ export function SettingsPage() {
         </Button>
       </section>
     </div>
+  );
+}
+
+function MetadataSettings() {
+  const client = useQueryClient();
+  const [token, setToken] = useState('');
+  const key = ['tmdb-token'] as const;
+  const query = useQuery({ queryKey: key, queryFn: () => window.api.library.hasToken() });
+  const save = useMutation({
+    mutationFn: (value: string) => window.api.library.setToken(value),
+    onSuccess: (hasToken) => {
+      client.setQueryData(key, hasToken);
+      setToken('');
+      toast.success(hasToken ? 'TMDB token saved' : 'TMDB token removed');
+    },
+    onError: () =>
+      toast.error('Could not update token. Check that secure credential storage is available.'),
+  });
+  return (
+    <section className="space-y-4 rounded-xl border border-border bg-card p-5">
+      <h2 className="font-semibold">Movie and TV metadata</h2>
+      <p className="text-sm text-muted-foreground">
+        Optional TMDB API read access token (v4 Bearer token). The token is encrypted with your
+        operating system credential storage. Titles and movie years are sent to TMDB when fetching
+        metadata.
+      </p>
+      <form
+        className="space-y-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate(token);
+        }}
+      >
+        <label htmlFor="tmdbToken" className="text-sm font-medium">
+          TMDB read access token
+        </label>
+        <input
+          id="tmdbToken"
+          type="password"
+          autoComplete="off"
+          className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+          value={token}
+          maxLength={4096}
+          placeholder={
+            query.data ? 'Token saved (enter a new one to replace)' : 'Paste API read access token'
+          }
+          onChange={(event) => setToken(event.target.value)}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={!token.trim() || save.isPending}>
+            Save token
+          </Button>
+          <Button
+            variant="outline"
+            disabled={!query.data || save.isPending}
+            onClick={() => save.mutate('')}
+          >
+            Remove token
+          </Button>
+        </div>
+      </form>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          disabled={!query.data}
+          onClick={() =>
+            void window.api.library
+              .refresh()
+              .then(() => toast.info('Fetching missing metadata'))
+              .catch(() => toast.error('Could not refresh metadata'))
+          }
+        >
+          Fetch missing metadata
+        </Button>
+        <Button
+          variant="outline"
+          disabled={!query.data}
+          onClick={() =>
+            void window.api.library
+              .refresh(true)
+              .then(() => toast.info('Refreshing all metadata'))
+              .catch(() => toast.error('Could not refresh metadata'))
+          }
+        >
+          Refresh all metadata
+        </Button>
+      </div>
+    </section>
   );
 }

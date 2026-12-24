@@ -1,18 +1,20 @@
 import { appConfig } from '../../../shared/app-config';
 import { NavLink, Outlet } from 'react-router-dom';
-import { Box, Home, Settings, Info } from 'lucide-react';
+import { Film, Clock, Tv, Settings, Info } from 'lucide-react';
 import { cn } from '../lib/utils';
 const nav = [
-  { to: '/', name: 'Home', icon: Home },
+  { to: '/', name: 'Recently added', icon: Clock },
+  { to: '/movies', name: 'Movies', icon: Film },
+  { to: '/tv', name: 'TV shows', icon: Tv },
   { to: '/settings', name: 'Settings', icon: Settings },
   { to: '/about', name: 'About', icon: Info },
 ];
 export function AppLayout() {
   return (
     <div className="flex h-full overflow-hidden">
-      <aside className="flex w-48 shrink-0 flex-col border-r border-border bg-card p-4">
+      <aside className="flex w-52 shrink-0 flex-col border-r border-border bg-card p-4">
         <div className="mb-8 flex items-center gap-2 px-2 pt-3">
-          <Box className="size-5 text-primary" />
+          <Film className="size-5 text-primary" />
           <span className="text-sm font-semibold">{appConfig.name}</span>
         </div>
         <nav aria-label="Main navigation" className="space-y-1">
