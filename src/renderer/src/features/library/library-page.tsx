@@ -37,20 +37,16 @@ function Poster({ item }: { item: MediaItem }) {
 export function LibraryPage({ mode }: { mode: 'recent' | 'movie' | 'tv' }) {
   const query = useLibrary();
   const [search, setSearch] = useState('');
-  const [sort, setSort] = useState('default');
+  const [sort, setSort] = useState(mode === 'recent' ? 'recent' : 'name');
   const title = mode === 'recent' ? 'Recently added' : mode === 'movie' ? 'Movies' : 'TV shows';
   const state = query.data;
-  const filtered = (state?.items ?? []).filter(
-    (item) =>
-      (mode === 'recent' || item.kind === mode) &&
-      item.name.toLowerCase().includes(search.trim().toLowerCase()),
-  );
-  const items = [...filtered].sort((a, b) =>
-    sort === 'name' || (sort === 'default' && mode !== 'recent')
-      ? a.name.localeCompare(b.name)
-      : b.addedAt - a.addedAt,
-  );
-  const visible = mode === 'recent' ? items.slice(0, 30) : items;
+  const candidates =
+    mode === 'recent'
+      ? [...(state?.items ?? [])].sort((a, b) => b.addedAt - a.addedAt).slice(0, 30)
+      : (state?.items ?? []).filter((item) => item.kind === mode);
+  const visible = candidates
+    .filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : b.addedAt - a.addedAt));
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -87,7 +83,6 @@ export function LibraryPage({ mode }: { mode: 'recent' | 'movie' | 'tv' }) {
           onChange={(e) => setSort(e.target.value)}
           className="rounded-md border border-border bg-card px-3 py-2 text-sm"
         >
-          <option value="default">Default order</option>
           <option value="name">Title A–Z</option>
           <option value="recent">Recently added</option>
         </select>

@@ -1,5 +1,5 @@
 import { _electron, expect, test } from '@playwright/test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -10,6 +10,9 @@ test('scans media, browses episodes, and restores settings after restart', async
   await mkdir(movies);
   await mkdir(tv);
   await writeFile(join(movies, 'Example.Movie.2024.mkv'), '');
+  const olderMovie = join(movies, 'Another.Movie.2023.mkv');
+  await writeFile(olderMovie, '');
+  await utimes(olderMovie, new Date('2023-01-01'), new Date('2023-01-01'));
   await writeFile(join(tv, 'Sample.Show.S01E02.Second.mkv'), '');
   const launch = () =>
     _electron.launch({ args: ['.'], env: { ...process.env, STARTER_TEST_USER_DATA: userData } });
@@ -19,6 +22,7 @@ test('scans media, browses episodes, and restores settings after restart', async
     let page = await app.firstWindow();
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(page.getByRole('heading', { name: 'Recently added' })).toBeVisible();
+    await expect(page.getByLabel('Sort titles')).toHaveValue('recent');
     if (process.platform !== 'darwin') {
       const window = await app.browserWindow(page);
       expect(await window.evaluate((win) => win.isMenuBarAutoHide())).toBe(true);
@@ -38,9 +42,14 @@ test('scans media, browses episodes, and restores settings after restart', async
     );
     await page.getByRole('link', { name: 'Movies', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Example Movie' })).toBeVisible();
+    await expect(page.getByLabel('Sort titles')).toHaveValue('name');
+    await expect(page.locator('article h2')).toHaveText(['Another Movie', 'Example Movie']);
+    await page.getByLabel('Sort titles').selectOption('recent');
+    await expect(page.locator('article h2')).toHaveText(['Example Movie', 'Another Movie']);
     await page.getByLabel('Search library').fill('not found');
     await expect(page.getByRole('heading', { name: 'No matching titles' })).toBeVisible();
     await page.getByRole('link', { name: 'TV shows', exact: true }).click();
+    await expect(page.getByLabel('Sort titles')).toHaveValue('name');
     await page.getByRole('link', { name: /Sample Show/ }).click();
     await expect(page.getByRole('heading', { name: 'Season 1' })).toBeVisible();
     await expect(page.getByText('Second', { exact: true })).toBeVisible();
