@@ -59,7 +59,11 @@ if (!lock) {
     app.whenReady()
         .then(() => {
             initLogger();
-            app.setAppUserModelId(appConfig.id);
+            if (process.platform === 'win32') {
+                app.setAppUserModelId(
+                    app.isPackaged ? appConfig.id : process.execPath
+                );
+            }
 
             const settings = new SettingsService();
 
