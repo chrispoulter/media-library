@@ -1,6 +1,6 @@
 {
   "name": "media-library",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Local movie and TV media library built with Electron and React",
   "main": "out/main/index.js",
   "scripts": {
