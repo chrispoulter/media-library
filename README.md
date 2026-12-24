@@ -96,14 +96,15 @@ CI checks formatting, lint, tests, builds and the desktop smoke test on Windows.
 Before release:
 
 - Verify the app identity, artwork, and the target repository. electron-builder infers GitHub publishing details from the git remote.
-- Set `CSC_LINK` and `CSC_KEY_PASSWORD` repository secrets for production signing, or adapt the job for your approved signing service. Keep certificates outside version control. Unsigned development builds are possible; do not distribute unsigned production installers.
+- No repository secrets or variables are required to publish an unsigned personal-use release. The workflow uses GitHub's automatically provided token with `contents: write` for the publishing job.
+- For signed distribution, set the optional `CSC_LINK` (a supported signing certificate) and `CSC_KEY_PASSWORD` repository secrets, or adapt the job for your approved signing service. Keep certificates outside version control. Windows may warn about unsigned installers.
 - Ensure the GitHub Releases feed is reachable by installed apps. Private GitHub repos need a separately authorised update distribution strategy; don't embed a PAT.
 - Test installation, update from an older version, restart and uninstall on clean target machines. Publishing is not enabled during local builds.
 - macOS and Linux build commands are included, but those release jobs are not enabled by default. macOS distribution requires signing/notarisation; additional targets need testing.
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
 App checks for updates at launch after five seconds. The user chooses when to download and restart. Development builds deliberately disable updating. Manual update status and actions are available under Settings.
