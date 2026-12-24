@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { log } from '../infrastructure/logger';
 import type { MetadataProvider } from './metadata/metadata-provider';
 
 export const posterScheme = 'media-poster';
@@ -131,6 +132,8 @@ export class PosterCache {
       return this.localUrl(file.name);
     }
 
+    const startedAt = Date.now();
+
     const response = await this.fetcher(url, {
       redirect: 'error',
       signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
@@ -150,6 +153,13 @@ export class PosterCache {
     } finally {
       await rm(temporary, { force: true });
     }
+
+    log.info('Metadata poster downloaded', {
+      provider: this.provider.info.id,
+      poster: file.name,
+      bytes: bytes.length,
+      elapsedMs: Date.now() - startedAt,
+    });
 
     return this.localUrl(file.name);
   }

@@ -126,6 +126,8 @@ export class LibraryService {
         }
       }
 
+      const provider = this.provider.info.id;
+
       const localPosters = new Map<string, string>();
       const failedPosters = new Set<string>();
 
@@ -175,6 +177,8 @@ export class LibraryService {
           signal.throwIfAborted();
           failedPosters.add(url);
           log.warn('Metadata poster download failed', {
+            provider,
+            poster: this.provider.posterFilename(url),
             reason: error instanceof Error ? error.name : 'Unknown error',
           });
         }
@@ -252,9 +256,11 @@ export class LibraryService {
         signal.throwIfAborted();
         this.update({ metadataStatus: `Downloading metadata (${completed}/${missing.length})…` });
 
-        const title = { kind: item.kind, title: item.name, year: item.year };
+        const title = { provider, kind: item.kind, title: item.name, year: item.year };
 
-        log.debug('Metadata searching for title', title);
+        const requestStartedAt = Date.now();
+
+        log.info('Metadata searching for title', title);
 
         try {
           const metadata = await this.provider.search(item, token, signal);
@@ -263,6 +269,16 @@ export class LibraryService {
 
           entries[key(item)] = metadata ?? {};
           this.metadataStore.saveEntries({ ...cached, ...entries });
+
+          if (metadata) {
+            log.info('Metadata retrieved', {
+              ...title,
+              matchedYear: metadata.year,
+              poster: metadata.poster && this.provider.posterFilename(metadata.poster),
+              hasOverview: Boolean(metadata.overview),
+              elapsedMs: Date.now() - requestStartedAt,
+            });
+          }
 
           if (metadata?.poster) {
             await downloadPoster(metadata.poster);
@@ -275,7 +291,7 @@ export class LibraryService {
           signal.throwIfAborted();
           if (error instanceof MetadataRequestError && error.stopRefresh) {
             log.warn('Metadata refresh stopped', {
-              provider: this.provider.info.id,
+              ...title,
               httpStatus: error.status,
               completed,
               requested: missing.length,
@@ -291,6 +307,7 @@ export class LibraryService {
             ...title,
             httpStatus: error instanceof MetadataRequestError ? error.status : undefined,
             reason: error instanceof Error ? error.name : 'Unknown error',
+            elapsedMs: Date.now() - requestStartedAt,
           });
         }
 

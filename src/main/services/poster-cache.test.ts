@@ -3,6 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PosterCache } from './poster-cache';
+import { log } from '../infrastructure/logger';
+
+vi.mock('../infrastructure/logger', () => ({ log: { info: vi.fn() } }));
 
 const url = 'https://images.example.com/art/example.png';
 
@@ -27,6 +30,7 @@ describe('poster cache', () => {
   let directory: string;
 
   beforeEach(async () => {
+    vi.clearAllMocks();
     directory = await mkdtemp(join(tmpdir(), 'poster-cache-'));
   });
 
@@ -57,6 +61,12 @@ describe('poster cache', () => {
     expect(await restarted.get(url)).toBe(local);
     expect(await restarted.download(url, signal)).toBe(local);
     expect(offline).not.toHaveBeenCalled();
+    expect(log.info).toHaveBeenCalledExactlyOnceWith('Metadata poster downloaded', {
+      provider: provider.info.id,
+      poster: filename,
+      bytes: png.length,
+      elapsedMs: expect.any(Number),
+    });
 
     const response = await restarted.serve(local);
 
