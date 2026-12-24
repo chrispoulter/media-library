@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { selectMetadata, tmdbSearchUrl } from './tmdb';
+import { parseMovie } from './media-scanner';
 
 describe('TMDB search', () => {
   it('uses the primary movie release year and encodes the title', () => {
@@ -60,7 +61,7 @@ describe('TMDB search', () => {
     ).toContain('/spider.jpg');
   });
 
-  it('does not choose a wrong year or unrelated ambiguous results', () => {
+  it('does not choose a wrong year and handles empty results', () => {
     expect(
       selectMetadata(
         { kind: 'tv', name: 'The Office', year: '2005' },
@@ -71,13 +72,36 @@ describe('TMDB search', () => {
         },
       ),
     ).toBeUndefined();
-    expect(
-      selectMetadata(
-        { kind: 'tv', name: 'Unknown' },
-        {
-          results: [{ name: 'Unrelated A' }, { name: 'Unrelated B' }],
-        },
-      ),
-    ).toBeUndefined();
+    expect(selectMetadata({ kind: 'movie', name: 'Unknown' }, { results: [] })).toBeUndefined();
+  });
+
+  // Representative mocked TMDB results: the search endpoint recognises alternate
+  // titles even though it returns the canonical title in its response.
+  it.each([
+    ['12 Monkeys.mp4', 'Twelve Monkeys', '1995'],
+    ['Indiana Jones and the Raiders of the Lost Ark.mp4', 'Raiders of the Lost Ark', '1981'],
+    ["John Carpenter's Vampires.mp4", 'Vampires', '1998'],
+    ['Mulholland Dr.mp4', 'Mulholland Drive', '2001'],
+    ['Star Wars - A New Hope.mkv', 'Star Wars', '1977'],
+    [
+      'Star Wars - Attack of the Clones.mkv',
+      'Star Wars: Episode II - Attack of the Clones',
+      '2002',
+    ],
+    ['Star Wars - Return of the Jedi.mkv', 'Return of the Jedi', '1983'],
+    ['Star Wars - Revenge of the Sith.mkv', 'Star Wars: Episode III - Revenge of the Sith', '2005'],
+    ['Star Wars - The Empire Strikes Back.mkv', 'The Empire Strikes Back', '1980'],
+    ['Star Wars - The Phantom Menace.mkv', 'Star Wars: Episode I - The Phantom Menace', '1999'],
+    ['Super Mario Bros Movie.mkv', 'The Super Mario Bros. Movie', '2023'],
+    ['X-Men 2 (2003).mp4', 'X2', '2003'],
+  ])('uses TMDB-ranked alternate title for %s', (filename, title, year) => {
+    const item = { kind: 'movie' as const, ...parseMovie(filename) };
+    const result = selectMetadata(item, {
+      results: [
+        { title, release_date: year + '-01-01', poster_path: '/correct.jpg' },
+        { title: 'Other result', release_date: year + '-01-01', poster_path: '/other.jpg' },
+      ],
+    });
+    expect(result?.poster).toBe('https://image.tmdb.org/t/p/w342/correct.jpg');
   });
 });

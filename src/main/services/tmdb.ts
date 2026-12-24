@@ -37,8 +37,8 @@ export function tmdbSearchUrl(item: SearchItem) {
   return url;
 }
 
-// Prefer a matching title and release year over the API's ranking. Unique alternative
-// title matches are accepted, but ambiguous unrelated results should not get a poster.
+// Prefer a matching title and year. TMDB searches alternative names as well as
+// canonical titles, so trust its ranking when the returned titles are not exact.
 export function selectMetadata(item: SearchItem, response: unknown): Metadata | undefined {
   const parsed = responseSchema.parse(response);
   const results = parsed.results
@@ -54,7 +54,7 @@ export function selectMetadata(item: SearchItem, response: unknown): Metadata | 
       : [candidate.name, candidate.original_name]
     ).some((title) => title && normalise(title) === name),
   );
-  const selected = exact ?? (results.length === 1 ? results[0] : undefined);
+  const selected = exact ?? results[0];
   if (!selected) return undefined;
   const poster =
     selected.poster_path && /^\/[\w.-]+\.(?:jpg|png|webp)$/i.test(selected.poster_path)
