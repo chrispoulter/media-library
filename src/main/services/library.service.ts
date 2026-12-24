@@ -1,14 +1,13 @@
 import { realpath, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { shell } from 'electron';
-import Store from 'electron-store';
 import { z } from 'zod';
 import type { LibrarySnapshot, MediaItem, Metadata } from '../../shared/library';
-import { credentials } from '../infrastructure/credentials';
 import type { SettingsService } from './settings.service';
 import { isVideo, isWithin, scanMedia, type Playable } from './media-scanner';
 import { log } from '../infrastructure/logger';
-import { selectMetadata, tmdbSearchUrl } from './tmdb';
+import { MetadataRequestError, type MetadataProvider } from './metadata/metadata-provider';
+import type { MetadataStore } from './metadata/metadata-store';
 import type { PosterCache } from './poster-cache';
 
 const metadataSchema = z.object({
@@ -21,16 +20,6 @@ const key = (item: MediaItem) =>
   JSON.stringify(['v2', item.kind, item.name.toLowerCase(), item.year]);
 
 export class LibraryService {
-  private readonly secrets = new Store<{ token: string }>({
-    name: 'media-credentials',
-    defaults: { token: '' },
-  });
-
-  private readonly cache = new Store<{ entries: Record<string, Metadata> }>({
-    name: 'media-metadata',
-    defaults: { entries: {} },
-  });
-
   private snapshot: LibrarySnapshot = {
     items: [],
     scanning: false,
@@ -44,6 +33,8 @@ export class LibraryService {
 
   constructor(
     private readonly settings: SettingsService,
+    private readonly provider: MetadataProvider,
+    private readonly metadataStore: MetadataStore,
     private readonly posters: PosterCache,
     private readonly publish: (snapshot: LibrarySnapshot) => void,
   ) {}
@@ -52,13 +43,23 @@ export class LibraryService {
     return this.snapshot;
   }
 
+  getProviderInfo() {
+    return this.provider.info;
+  }
+
   hasToken() {
-    return Boolean(this.secrets.get('token'));
+    return this.metadataStore.hasToken();
   }
 
   async setToken(token: string) {
-    this.secrets.set('token', token ? await credentials.encrypt(token) : '');
-    log.info(token ? 'TMDB credential saved' : 'TMDB credential removed');
+    if (!this.provider.info.credential) {
+      throw new Error('The active metadata provider does not use a token.');
+    }
+
+    await this.metadataStore.setToken(token);
+    log.info(token ? 'Metadata credential saved' : 'Metadata credential removed', {
+      provider: this.provider.info.id,
+    });
     void this.refresh();
 
     return this.hasToken();
@@ -113,7 +114,7 @@ export class LibraryService {
         log.warn('Media scan warning:', warning);
       }
 
-      const cached = this.cache.get('entries');
+      const cached = this.metadataStore.getEntries();
 
       const entries: Record<string, Metadata> = {};
 
@@ -173,14 +174,14 @@ export class LibraryService {
         } catch (error) {
           signal.throwIfAborted();
           failedPosters.add(url);
-          log.warn('TMDB poster download failed', {
+          log.warn('Metadata poster download failed', {
             reason: error instanceof Error ? error.name : 'Unknown error',
           });
         }
       };
 
       // Existing cached metadata contains public poster URLs. Download missing images
-      // without re-querying TMDB or requiring an API token.
+      // without re-querying the provider or requiring an API token.
       for (const [index, url] of missingUrls.entries()) {
         signal.throwIfAborted();
         this.update({
@@ -196,49 +197,33 @@ export class LibraryService {
           ? ` ${failedPosters.size} poster downloads failed; rescan to retry.`
           : '';
 
-      if (!this.hasToken()) {
-        log.info('TMDB metadata skipped: no credential configured');
+      const credential = this.provider.info.credential;
+
+      if (credential && !this.hasToken()) {
+        log.info('Metadata skipped: no credential configured', { provider: this.provider.info.id });
         this.update({
           metadataStatus:
-            'Add a TMDB read access token in Settings to download posters and descriptions.' +
+            `Add the ${credential.label} in Settings to download posters and descriptions.` +
             posterStatus(),
         });
 
         return;
       }
 
-      let token: string;
-
-      const encryptedToken = this.secrets.get('token');
+      let token = '';
 
       try {
-        const { result, shouldReEncrypt } = await credentials.decrypt(encryptedToken);
-
-        signal.throwIfAborted();
-        token = result;
-
-        if (shouldReEncrypt) {
-          try {
-            const updated = await credentials.encrypt(token);
-
-            if (!signal.aborted && this.secrets.get('token') === encryptedToken) {
-              this.secrets.set('token', updated);
-            }
-          } catch {
-            log.warn('Unable to refresh encrypted TMDB credentials.');
-          }
+        if (credential) {
+          token = await this.metadataStore.getToken(signal);
         }
-
-        signal.throwIfAborted();
       } catch {
         if (signal.aborted) {
           return;
         }
 
-        log.warn('Unable to decrypt saved TMDB credential');
+        log.warn('Unable to decrypt saved metadata credential');
         this.update({
-          metadataStatus:
-            'Unable to access saved TMDB credentials. Re-enter the token in Settings.',
+          metadataStatus: `Unable to access saved ${this.provider.info.name} credentials. Re-enter the token in Settings.`,
         });
 
         return;
@@ -247,7 +232,7 @@ export class LibraryService {
       const missing = scanned.items.filter((item) => force || !entries[key(item)]?.poster);
 
       if (!missing.length) {
-        log.info('TMDB metadata up to date', { cachedTitles: scanned.items.length });
+        log.info('Metadata up to date', { cachedTitles: scanned.items.length });
         this.update({ metadataStatus: 'Metadata up to date.' + posterStatus() });
 
         return;
@@ -255,7 +240,7 @@ export class LibraryService {
 
       const metadataStartedAt = Date.now();
 
-      log.info('TMDB metadata refresh started', { requested: missing.length, force });
+      log.info('Metadata refresh started', { requested: missing.length, force });
 
       let completed = 0;
 
@@ -269,62 +254,52 @@ export class LibraryService {
 
         const title = { kind: item.kind, title: item.name, year: item.year };
 
-        log.debug('TMDB searching for title', title);
-
-        let httpStatus: number | undefined;
+        log.debug('Metadata searching for title', title);
 
         try {
-          const res = await fetch(tmdbSearchUrl(item), {
-            headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-            signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
-          });
-
-          signal.throwIfAborted();
-          httpStatus = res.status;
-
-          if (res.status === 401 || res.status === 403 || res.status === 429) {
-            log.warn('TMDB refresh stopped', { httpStatus, completed, requested: missing.length });
-            this.update({
-              metadataStatus: `TMDB returned HTTP ${res.status}. Check your token or try again later.`,
-            });
-            return;
-          }
-
-          if (!res.ok) {
-            throw new Error(`TMDB HTTP ${res.status}`);
-          }
-
-          const metadata = selectMetadata(item, await res.json());
+          const metadata = await this.provider.search(item, token, signal);
 
           signal.throwIfAborted();
 
           entries[key(item)] = metadata ?? {};
-          this.cache.set('entries', { ...cached, ...entries });
+          this.metadataStore.saveEntries({ ...cached, ...entries });
 
           if (metadata?.poster) {
             await downloadPoster(metadata.poster);
             signal.throwIfAborted();
           } else {
             missingPosters++;
-            log.warn('TMDB poster not found', title);
+            log.warn('Metadata poster not found', title);
           }
         } catch (error) {
           signal.throwIfAborted();
+          if (error instanceof MetadataRequestError && error.stopRefresh) {
+            log.warn('Metadata refresh stopped', {
+              provider: this.provider.info.id,
+              httpStatus: error.status,
+              completed,
+              requested: missing.length,
+            });
+            this.update({
+              metadataStatus: `${this.provider.info.name} returned HTTP ${error.status}. Check your token or try again later.`,
+            });
+            return;
+          }
+
           failed++;
-          log.warn('TMDB request failed', {
+          log.warn('Metadata request failed', {
             ...title,
-            httpStatus,
+            httpStatus: error instanceof MetadataRequestError ? error.status : undefined,
             reason: error instanceof Error ? error.name : 'Unknown error',
           });
         }
 
         completed++;
         this.update({ items: display() });
-        await new Promise((resolve) => setTimeout(resolve, 250));
       }
 
       if (!signal.aborted) {
-        log.info('TMDB metadata refresh completed', {
+        log.info('Metadata refresh completed', {
           requested: missing.length,
           completed,
           postersFound: completed - missingPosters - failed,

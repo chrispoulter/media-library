@@ -8,6 +8,7 @@ const api: DesktopApi = {
     refresh: (force = false) => ipcRenderer.invoke(channels.libraryRefresh, force),
     play: (id) => ipcRenderer.invoke(channels.libraryPlay, id),
     selectDirectory: () => ipcRenderer.invoke(channels.selectDirectory),
+    metadataProvider: () => ipcRenderer.invoke(channels.metadataProvider),
     hasToken: () => ipcRenderer.invoke(channels.tokenGet),
     setToken: (token) => ipcRenderer.invoke(channels.tokenSet, token),
     subscribe: (listener) => {

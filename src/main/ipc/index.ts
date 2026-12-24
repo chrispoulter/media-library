@@ -68,6 +68,8 @@ export function registerHandlers(deps: {
     return result.canceled ? undefined : result.filePaths[0];
   });
 
+  handle(channels.metadataProvider, () => deps.library.getProviderInfo());
+
   handle(channels.tokenGet, () => deps.library.hasToken());
 
   handle(channels.tokenSet, (input) =>

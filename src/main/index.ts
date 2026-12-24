@@ -10,6 +10,8 @@ import { LibraryService } from './services/library.service';
 import { channels } from '../shared/contracts';
 import { registerHandlers } from './ipc';
 import { PosterCache, posterScheme } from './services/poster-cache';
+import { TmdbMetadataProvider } from './services/metadata/tmdb-metadata-provider';
+import { MetadataStore } from './services/metadata/metadata-store';
 
 protocol.registerSchemesAsPrivileged([
   { scheme: posterScheme, privileges: { standard: true, secure: true } },
@@ -59,13 +61,16 @@ if (!lock) {
 
       const updates = new UpdateService();
 
-      const posters = new PosterCache(join(app.getPath('userData'), 'posters'));
+      const provider = new TmdbMetadataProvider();
+      const userData = app.getPath('userData');
+      const metadataStore = new MetadataStore(userData, provider.info.id);
+      const posters = new PosterCache(join(userData, 'posters'), provider);
 
       protocol.handle(posterScheme, (request) =>
         request.method === 'GET' ? posters.serve(request.url) : new Response(null, { status: 405 }),
       );
 
-      const library = new LibraryService(settings, posters, (snapshot) => {
+      const library = new LibraryService(settings, provider, metadataStore, posters, (snapshot) => {
         if (window && !window.isDestroyed()) {
           window.webContents.send(channels.libraryChanged, snapshot);
         }

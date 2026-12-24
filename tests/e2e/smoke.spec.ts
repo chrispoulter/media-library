@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, realpath, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,18 +23,19 @@ test('scans media, browses episodes, and restores settings after restart', async
 
   // Seed a local poster and its metadata, so the test never needs TMDB or a real credential.
   const poster = 'https://image.tmdb.org/t/p/w342/example.png';
-  const posterFile = createHash('sha256').update(poster).digest('hex') + '.png';
+  const posterFile = 'example.png';
 
-  await mkdir(join(userData, 'posters'));
+  await mkdir(join(userData, 'posters', 'tmdb'), { recursive: true });
+  await mkdir(join(userData, 'metadata'), { recursive: true });
   await writeFile(
-    join(userData, 'posters', posterFile),
+    join(userData, 'posters', 'tmdb', posterFile),
     Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==',
       'base64',
     ),
   );
   await writeFile(
-    join(userData, 'media-metadata.json'),
+    join(userData, 'metadata', 'tmdb.json'),
     JSON.stringify({
       entries: {
         [JSON.stringify(['v2', 'movie', 'example movie', '2024'])]: { poster },
@@ -103,7 +103,7 @@ test('scans media, browses episodes, and restores settings after restart', async
     await expect(page.getByRole('heading', { name: 'Example Movie' })).toBeVisible();
     await expect(page.locator('img[src^="media-poster:"]')).toHaveAttribute(
       'src',
-      'media-poster://cache/' + posterFile,
+      'media-poster://cache/tmdb/' + posterFile,
     );
     await expect
       .poll(() =>

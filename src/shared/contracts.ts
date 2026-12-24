@@ -7,6 +7,7 @@ export const channels = {
   libraryChanged: 'library:changed',
   libraryPlay: 'library:play',
   selectDirectory: 'library:select-directory',
+  metadataProvider: 'library:metadata-provider',
   tokenGet: 'library:token-get',
   tokenSet: 'library:token-set',
   settingsGet: 'settings:get',
@@ -20,6 +21,17 @@ export const channels = {
   updatesInstall: 'updates:install',
   updatesChanged: 'updates:changed',
 } as const;
+
+export interface MetadataProviderInfo {
+  id: string;
+  name: string;
+  attribution?: string;
+  credential?: {
+    label: string;
+    description: string;
+    placeholder: string;
+  };
+}
 
 export interface AppInfo {
   name: string;
@@ -42,6 +54,7 @@ export interface DesktopApi {
     refresh(force?: boolean): Promise<void>;
     play(id: string): Promise<void>;
     selectDirectory(): Promise<string | undefined>;
+    metadataProvider(): Promise<MetadataProviderInfo>;
     hasToken(): Promise<boolean>;
     setToken(token: string): Promise<boolean>;
     subscribe(listener: (state: LibrarySnapshot) => void): () => void;

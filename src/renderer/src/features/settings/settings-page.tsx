@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
+import type { MetadataProviderInfo } from '../../../../shared/contracts';
 import { settingsSchema, type Settings } from '../../../../shared/settings';
 import { Button } from '../../components/ui/button';
 import { useSettings, useSaveSettings } from './use-settings';
@@ -147,20 +148,47 @@ export function SettingsPage() {
 }
 
 function MetadataSettings() {
+  const provider = useQuery({
+    queryKey: ['metadata-provider'],
+    queryFn: () => window.api.library.metadataProvider(),
+  });
+
+  if (provider.isPending) {
+    return <p>Loading metadata settings…</p>;
+  }
+
+  if (provider.isError) {
+    return (
+      <p role="alert">
+        Could not load metadata provider.{' '}
+        <Button onClick={() => void provider.refetch()}>Retry</Button>
+      </p>
+    );
+  }
+
+  return <MetadataProviderSettings key={provider.data.id} provider={provider.data} />;
+}
+
+function MetadataProviderSettings({ provider }: { provider: MetadataProviderInfo }) {
   const client = useQueryClient();
 
   const [token, setToken] = useState('');
 
-  const key = ['tmdb-token'] as const;
+  const key = ['metadata-token', provider.id] as const;
+  const credential = provider.credential;
 
-  const query = useQuery({ queryKey: key, queryFn: () => window.api.library.hasToken() });
+  const query = useQuery({
+    queryKey: key,
+    queryFn: () => window.api.library.hasToken(),
+    enabled: Boolean(credential),
+  });
 
   const save = useMutation({
     mutationFn: (value: string) => window.api.library.setToken(value),
     onSuccess: (hasToken) => {
       client.setQueryData(key, hasToken);
       setToken('');
-      toast.success(hasToken ? 'TMDB token saved' : 'TMDB token removed');
+      toast.success(hasToken ? `${provider.name} token saved` : `${provider.name} token removed`);
     },
     onError: () =>
       toast.error('Could not update token. Check that secure credential storage is available.'),
@@ -170,49 +198,50 @@ function MetadataSettings() {
     <section className="space-y-4 rounded-xl border border-border bg-card p-5">
       <h2 className="font-semibold">Movie and TV metadata</h2>
       <p className="text-sm text-muted-foreground">
-        Optional TMDB API read access token (v4 Bearer token). The token is encrypted with your
-        operating system credential storage. Titles and movie years are sent to TMDB when fetching
-        metadata.
+        {credential?.description ??
+          `Metadata is provided by ${provider.name}. No API token is required.`}
       </p>
-      <form
-        className="space-y-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          save.mutate(token);
-        }}
-      >
-        <label htmlFor="tmdbToken" className="text-sm font-medium">
-          TMDB read access token
-        </label>
-        <input
-          id="tmdbToken"
-          type="password"
-          autoComplete="off"
-          className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-          value={token}
-          maxLength={4096}
-          placeholder={
-            query.data ? 'Token saved (enter a new one to replace)' : 'Paste API read access token'
-          }
-          onChange={(event) => setToken(event.target.value)}
-        />
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={!token.trim() || save.isPending}>
-            Save token
-          </Button>
-          <Button
-            variant="outline"
-            disabled={!query.data || save.isPending}
-            onClick={() => save.mutate('')}
-          >
-            Remove token
-          </Button>
-        </div>
-      </form>
+      {credential && (
+        <form
+          className="space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate(token);
+          }}
+        >
+          <label htmlFor="metadataToken" className="text-sm font-medium">
+            {credential.label}
+          </label>
+          <input
+            id="metadataToken"
+            type="password"
+            autoComplete="off"
+            className="block w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+            value={token}
+            maxLength={4096}
+            placeholder={
+              query.data ? 'Token saved (enter a new one to replace)' : credential.placeholder
+            }
+            onChange={(event) => setToken(event.target.value)}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={!token.trim() || save.isPending}>
+              Save token
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!query.data || save.isPending}
+              onClick={() => save.mutate('')}
+            >
+              Remove token
+            </Button>
+          </div>
+        </form>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
-          disabled={!query.data}
+          disabled={Boolean(credential) && !query.data}
           onClick={() =>
             void window.api.library
               .refresh()
@@ -224,7 +253,7 @@ function MetadataSettings() {
         </Button>
         <Button
           variant="outline"
-          disabled={!query.data}
+          disabled={Boolean(credential) && !query.data}
           onClick={() =>
             void window.api.library
               .refresh(true)

@@ -1,6 +1,7 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { MetadataProvider } from './metadata/metadata-provider';
 
 export const posterScheme = 'media-poster';
 
@@ -14,21 +15,14 @@ const imageTypes = {
 
 type ImageExtension = keyof typeof imageTypes;
 
-function remoteFilename(url: string) {
-  const match = /^https:\/\/image\.tmdb\.org\/t\/p\/w342\/[\w.-]+\.(jpg|png|webp)$/i.exec(url);
+function safeFilename(name: string | undefined) {
+  const match = /^([a-z0-9_-][\w.-]{0,180})\.(jpg|png|webp)$/i.exec(name ?? '');
 
-  if (!match) {
+  if (!match || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(match[1])) {
     return undefined;
   }
 
-  const extension = match[1].toLowerCase() as ImageExtension;
-  const hash = createHash('sha256').update(url).digest('hex');
-
-  return { name: hash + '.' + extension, extension };
-}
-
-function localUrl(name: string) {
-  return `${posterScheme}://cache/${name}`;
+  return { name: match[0], extension: match[2].toLowerCase() as ImageExtension };
 }
 
 function isImage(bytes: Buffer, extension: ImageExtension) {
@@ -86,10 +80,23 @@ async function readImage(response: Response, extension: ImageExtension) {
 }
 
 export class PosterCache {
+  private readonly directory: string;
+
   constructor(
-    private readonly directory: string,
+    root: string,
+    private readonly provider: Pick<MetadataProvider, 'info' | 'posterFilename'>,
     private readonly fetcher: typeof fetch = fetch,
-  ) {}
+  ) {
+    if (!/^[a-z][a-z0-9-]*$/.test(provider.info.id)) {
+      throw new Error('Invalid metadata provider ID.');
+    }
+
+    this.directory = join(root, provider.info.id);
+  }
+
+  private localUrl(name: string) {
+    return `${posterScheme}://cache/${this.provider.info.id}/${name}`;
+  }
 
   private async hasFile(name: string) {
     try {
@@ -102,10 +109,10 @@ export class PosterCache {
   }
 
   async get(url: string) {
-    const file = remoteFilename(url);
+    const file = safeFilename(this.provider.posterFilename(url));
 
     if (file && (await this.hasFile(file.name))) {
-      return localUrl(file.name);
+      return this.localUrl(file.name);
     }
 
     return undefined;
@@ -114,14 +121,14 @@ export class PosterCache {
   async download(url: string, signal: AbortSignal) {
     signal.throwIfAborted();
 
-    const file = remoteFilename(url);
+    const file = safeFilename(this.provider.posterFilename(url));
 
     if (!file) {
-      throw new Error('Invalid TMDB poster URL.');
+      throw new Error('Invalid provider poster URL.');
     }
 
     if (await this.hasFile(file.name)) {
-      return localUrl(file.name);
+      return this.localUrl(file.name);
     }
 
     const response = await this.fetcher(url, {
@@ -144,19 +151,20 @@ export class PosterCache {
       await rm(temporary, { force: true });
     }
 
-    return localUrl(file.name);
+    return this.localUrl(file.name);
   }
 
   async serve(url: string) {
-    const match = /^media-poster:\/\/cache\/([a-f0-9]{64}\.(jpg|png|webp))$/.exec(url);
+    const prefix = `${posterScheme}://cache/${this.provider.info.id}/`;
+    const file = url.startsWith(prefix) ? safeFilename(url.slice(prefix.length)) : undefined;
 
-    if (!match || !(await this.hasFile(match[1]))) {
+    if (!file || !(await this.hasFile(file.name))) {
       return new Response(null, { status: 404 });
     }
 
     try {
-      const extension = match[2] as ImageExtension;
-      const bytes = await readFile(join(this.directory, match[1]));
+      const { extension } = file;
+      const bytes = await readFile(join(this.directory, file.name));
 
       if (bytes.length > maxBytes || !isImage(bytes, extension)) {
         return new Response(null, { status: 404 });

@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import type { MediaItem, Metadata } from '../../shared/library';
+import { setTimeout as delay } from 'node:timers/promises';
+import type { Metadata } from '../../../shared/library';
+import type { MetadataProviderInfo } from '../../../shared/contracts';
+import {
+  MetadataRequestError,
+  type MetadataProvider,
+  type MetadataSearchItem,
+} from './metadata-provider';
 
 const candidateSchema = z.object({
   title: z.string().optional(),
@@ -15,7 +22,6 @@ const candidateSchema = z.object({
 const responseSchema = z.object({ results: z.array(z.unknown()) });
 
 type Candidate = z.infer<typeof candidateSchema>;
-type SearchItem = Pick<MediaItem, 'kind' | 'name' | 'year'>;
 
 const normalise = (value: string) =>
   value
@@ -25,10 +31,10 @@ const normalise = (value: string) =>
     .replace(/&/g, 'and')
     .replace(/[^\p{L}\p{N}]/gu, '');
 
-const releaseYear = (item: SearchItem, candidate: Candidate) =>
+const releaseYear = (item: MetadataSearchItem, candidate: Candidate) =>
   (item.kind === 'movie' ? candidate.release_date : candidate.first_air_date)?.slice(0, 4);
 
-export function tmdbSearchUrl(item: SearchItem) {
+export function tmdbSearchUrl(item: MetadataSearchItem) {
   const url = new URL(
     `https://api.themoviedb.org/3/search/${item.kind === 'movie' ? 'movie' : 'tv'}`,
   );
@@ -45,7 +51,7 @@ export function tmdbSearchUrl(item: SearchItem) {
   return url;
 }
 
-export function selectMetadata(item: SearchItem, response: unknown): Metadata | undefined {
+export function selectMetadata(item: MetadataSearchItem, response: unknown): Metadata | undefined {
   const parsed = responseSchema.parse(response);
 
   const results = parsed.results
@@ -83,4 +89,46 @@ export function selectMetadata(item: SearchItem, response: unknown): Metadata | 
     ...(selected.overview ? { overview: selected.overview } : {}),
     ...(year ? { year } : {}),
   };
+}
+
+export class TmdbMetadataProvider implements MetadataProvider {
+  readonly info: MetadataProviderInfo = {
+    id: 'tmdb',
+    name: 'TMDB',
+    attribution:
+      'Movie and TV metadata from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.',
+    credential: {
+      label: 'TMDB read access token',
+      description:
+        'Optional TMDB API read access token (v4 Bearer token). The token is encrypted with your operating system credential storage. Titles and movie years are sent to TMDB when fetching metadata.',
+      placeholder: 'Paste API read access token',
+    },
+  };
+
+  constructor(private readonly fetcher: typeof fetch = fetch) {}
+
+  posterFilename(url: string) {
+    return /^https:\/\/image\.tmdb\.org\/t\/p\/w342\/([\w.-]+\.(?:jpg|png|webp))$/i.exec(url)?.[1];
+  }
+
+  async search(item: MetadataSearchItem, token: string, signal: AbortSignal) {
+    await delay(250, undefined, { signal });
+
+    const response = await this.fetcher(tmdbSearchUrl(item), {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+    });
+
+    signal.throwIfAborted();
+
+    if (!response.ok) {
+      throw new MetadataRequestError(response.status, [401, 403, 429].includes(response.status));
+    }
+
+    const metadata = selectMetadata(item, await response.json());
+
+    signal.throwIfAborted();
+
+    return metadata;
+  }
 }

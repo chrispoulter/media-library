@@ -7,6 +7,12 @@ export function AboutPage() {
     staleTime: Infinity,
   });
 
+  const provider = useQuery({
+    queryKey: ['metadata-provider'],
+    queryFn: () => window.api.library.metadataProvider(),
+    staleTime: Infinity,
+  });
+
   return (
     <div className="max-w-xl space-y-5">
       <h1 className="text-2xl font-semibold">About</h1>
@@ -29,13 +35,12 @@ export function AboutPage() {
           ))}
         </dl>
       )}
-      <section className="space-y-2 rounded-xl border border-border bg-card p-5">
-        <h2 className="font-semibold">Credits</h2>
-        <p className="text-sm text-muted-foreground">
-          Movie and TV metadata from TMDB. This product uses the TMDB API but is not endorsed or
-          certified by TMDB.
-        </p>
-      </section>
+      {provider.data?.attribution && (
+        <section className="space-y-2 rounded-xl border border-border bg-card p-5">
+          <h2 className="font-semibold">Credits</h2>
+          <p className="text-sm text-muted-foreground">{provider.data.attribution}</p>
+        </section>
+      )}
     </div>
   );
 }

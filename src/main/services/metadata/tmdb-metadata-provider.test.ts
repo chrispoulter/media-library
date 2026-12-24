@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { selectMetadata, tmdbSearchUrl } from './tmdb';
-import { parseMovie } from './media-scanner';
+import { describe, expect, it, vi } from 'vitest';
+import { selectMetadata, tmdbSearchUrl, TmdbMetadataProvider } from './tmdb-metadata-provider';
+import { parseMovie } from '../media-scanner';
 
 describe('TMDB search', () => {
   it('uses the primary movie release year and encodes the title', () => {
@@ -108,5 +108,41 @@ describe('TMDB search', () => {
     });
 
     expect(result?.poster).toBe('https://image.tmdb.org/t/p/w342/correct.jpg');
+  });
+});
+
+describe('TMDB metadata provider', () => {
+  it('requests metadata using the configured credential', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          results: [{ title: 'Dune', release_date: '2021-01-01', poster_path: '/dune.jpg' }],
+        }),
+      ),
+    );
+    const provider = new TmdbMetadataProvider(fetcher);
+    const item = { kind: 'movie' as const, name: 'Dune', year: '2021' };
+
+    expect(await provider.search(item, 'test-token', new AbortController().signal)).toEqual({
+      poster: 'https://image.tmdb.org/t/p/w342/dune.jpg',
+      year: '2021',
+    });
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith(
+      tmdbSearchUrl(item),
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer test-token', Accept: 'application/json' },
+      }),
+    );
+    expect(provider.posterFilename('https://image.tmdb.org/t/p/w342/dune.jpg')).toBe('dune.jpg');
+    expect(provider.posterFilename('https://example.com/dune.jpg')).toBeUndefined();
+  });
+
+  it('reports authentication and rate limit failures without continuing the refresh', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 429 }));
+    const provider = new TmdbMetadataProvider(fetcher);
+
+    await expect(
+      provider.search({ kind: 'tv', name: 'Example' }, 'test-token', new AbortController().signal),
+    ).rejects.toMatchObject({ status: 429, stopRefresh: true });
   });
 });
