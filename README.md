@@ -1,15 +1,15 @@
 # Media Library
 
-A Windows-first media library built on the reusable Electron React starter. The renderer is a React SPA; the Electron main process is the local backend. No HTTP server or database is required.
+A Windows-first media library built with Electron and React. The renderer is a React SPA; the Electron main process is the local backend. No HTTP server or database is required.
 
 ## Using Media Library
 
-1. Run `npm ci` and `npm run dev`.
+1. Install Node.js 24 LTS, then run `npm ci` and `npm run dev`.
 2. Open Settings, choose your Movies and TV shows folders, and save. The app recursively scans supported local video files.
 3. Browse Movies, TV shows or the 30 most recently modified titles. Search or sort by title/date. Open a title to view details, seasons and episodes; use Play to launch your OS default player.
 4. Optionally paste your TMDB **API Read Access Token** (Bearer token, not the short v3 API key) under Settings. Posters, descriptions and release years are retrieved automatically. Fetch missing metadata or refresh all metadata manually. No token is required to browse or play local files.
 
-Supported examples: `Example Movie (2024).mkv`, `Example.Movie.2024.1080p.mp4`, `Example.Show.S01E02.mkv`, `Example Show/Season 1/S01E02.mp4`. TV grouping is based on the parsed show name. Files without recognised episode numbering are skipped with a warning; symlinks are skipped. Date ordering uses filesystem modification time, not the date a file was copied. Metadata matching uses movie primary release year or TV premiere year when available, and prefers exact title/year matches. Add an explicit year in parentheses to distinguish remakes or ambiguous titles. When no exact title matches, the app uses TMDB’s ranked results, including alternative titles, while respecting any known year. A missing or ambiguous year can still lead to incorrect metadata. Artwork URLs/metadata are cached locally; poster images are loaded from TMDB. This is a separate app identity from the original Media Library and does not import its settings or cache.
+Supported examples: `Example Movie (2024).mkv`, `Example.Movie.2024.1080p.mp4`, `Example.Show.S01E02.mkv`, `Example Show/Season 1/S01E02.mp4`. TV grouping is based on the parsed show name. Files without recognised episode numbering are skipped with a warning; symlinks are skipped. Date ordering uses filesystem modification time, not the date a file was copied. Metadata matching uses movie primary release year or TV premiere year when available, and prefers exact title/year matches. Add an explicit year in parentheses to distinguish remakes or ambiguous titles. When no exact title matches, the app uses TMDB’s ranked results, including alternative titles, while respecting any known year. A missing or ambiguous year can still lead to incorrect metadata. Artwork URLs/metadata are cached locally; poster images are loaded from TMDB.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 
@@ -22,21 +22,6 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 - ESLint, Prettier, Vitest, React Testing Library, Playwright
 
 The lockfile pins the tested dependency resolution. Keep Electron current and review major dependency upgrades.
-
-## Start a new application
-
-1. Create a repository from this template, or clone it. To start without the Media Library feature, use the pre-feature starter commit `f121210` or remove the library feature, routes and corresponding main/preload/shared contracts.
-2. Install Node.js 24 LTS and npm; Git and VS Code are recommended.
-3. Set a unique application identity before releasing to users:
-
-```bash
-npm ci
-npm run configure -- my-app "My App" com.example.myapp
-npm run format
-npm run dev
-```
-
-The configuration script changes the npm package name, display name, app ID and development user-data directory. It updates the lockfile. Replace the Media Library product artwork in the build/resources folders and review the license. If you change an existing published app's identifier, installed copies may no longer update or find their settings.
 
 ## Commands
 
@@ -110,7 +95,7 @@ CI checks formatting, lint, tests, builds and the desktop smoke test on Windows.
 
 Before release:
 
-- Configure a unique app identity, artwork, and the target repository. electron-builder infers GitHub publishing details from the git remote.
+- Verify the app identity, artwork, and the target repository. electron-builder infers GitHub publishing details from the git remote.
 - Set `CSC_LINK` and `CSC_KEY_PASSWORD` repository secrets for production signing, or adapt the job for your approved signing service. Keep certificates outside version control. Unsigned development builds are possible; do not distribute unsigned production installers.
 - Ensure the GitHub Releases feed is reachable by installed apps. Private GitHub repos need a separately authorised update distribution strategy; don't embed a PAT.
 - Test installation, update from an older version, restart and uninstall on clean target machines. Publishing is not enabled during local builds.
@@ -125,7 +110,7 @@ App checks for updates at launch after five seconds. The user chooses when to do
 
 ## Validation
 
-The template includes unit tests for settings validation, trusted sender URL matching, filename parsing, recursive scanning and path containment, a component interaction test and a Playwright test for scanning movies/TV, browsing and restoring preferences after restart. The automated tests do not call TMDB or launch external media players. The Playwright Electron API is experimental; desktop smoke tests require a suitable desktop environment. Real signed release and update acceptance tests need the target OS and signing credentials.
+The application includes unit tests for settings validation, trusted sender URL matching, filename parsing, recursive scanning and path containment, a component interaction test and a Playwright test for scanning movies/TV, browsing and restoring preferences after restart. The automated tests do not call TMDB or launch external media players. The Playwright Electron API is experimental; desktop smoke tests require a suitable desktop environment. Real signed release and update acceptance tests need the target OS and signing credentials.
 
 ## License
 

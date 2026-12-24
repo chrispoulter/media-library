@@ -12,7 +12,7 @@ import { registerHandlers } from './ipc';
 
 app.setName(appConfig.name);
 
-const testData = !app.isPackaged ? process.env.STARTER_TEST_USER_DATA : undefined;
+const testData = !app.isPackaged ? process.env.MEDIA_LIBRARY_TEST_USER_DATA : undefined;
 
 if (!app.isPackaged) {
   const devData = testData ?? join(app.getPath('appData'), appConfig.dataName + '-dev');

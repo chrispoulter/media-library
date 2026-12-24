@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { _electron, expect, test } from '@playwright/test';
 
 test('scans media, browses episodes, and restores settings after restart', async () => {
-  const userData = await mkdtemp(join(tmpdir(), 'electron-starter-'));
+  const userData = await mkdtemp(join(tmpdir(), 'media-library-'));
 
   const movies = join(userData, 'movies');
 
@@ -22,7 +22,10 @@ test('scans media, browses episodes, and restores settings after restart', async
   await writeFile(join(tv, 'Sample.Show.S01E02.Second.mkv'), '');
 
   const launch = () =>
-    _electron.launch({ args: ['.'], env: { ...process.env, STARTER_TEST_USER_DATA: userData } });
+    _electron.launch({
+      args: ['.'],
+      env: { ...process.env, MEDIA_LIBRARY_TEST_USER_DATA: userData },
+    });
 
   let app: Awaited<ReturnType<typeof launch>> | undefined;
 
