@@ -224,7 +224,6 @@ export function TitlePage() {
           {item.kind === 'movie' && (
             <>
               <div className="space-y-1">
-                <p className="text-sm font-medium">File path</p>
                 <p className="text-sm wrap-anywhere text-muted-foreground select-text">
                   {item.filePath}
                 </p>
