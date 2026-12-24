@@ -27,6 +27,13 @@ export function AboutPage() {
           ))}
         </dl>
       )}
+      <section className="space-y-2 rounded-xl border border-border bg-card p-5">
+        <h2 className="font-semibold">Credits</h2>
+        <p className="text-sm text-muted-foreground">
+          Movie and TV metadata from TMDB. This product uses the TMDB API but is not endorsed or
+          certified by TMDB.
+        </p>
+      </section>
     </div>
   );
 }

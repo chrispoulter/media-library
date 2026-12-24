@@ -157,9 +157,6 @@ export function LibraryPage({ mode }: { mode: 'recent' | 'movie' | 'tv' }) {
           ))}
         </div>
       )}
-      <p className="text-xs text-muted-foreground">
-        Metadata from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
-      </p>
     </div>
   );
 }
