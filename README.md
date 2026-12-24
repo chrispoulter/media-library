@@ -192,6 +192,8 @@ The release workflow runs automatically when a version tag is pushed. It builds 
 
 Unit and end-to-end tests run in CI, not during release packaging. Confirm CI has passed for the commit you intend to tag.
 
+You can also run the Release workflow manually from GitHub Actions to build installers without publishing a release. Manual builds use a version such as `1.0.0-ci.42`, based on the package version and workflow run number, and are available as workflow artifacts.
+
 ```bash
 git tag v1.0.0
 git push origin v1.0.0

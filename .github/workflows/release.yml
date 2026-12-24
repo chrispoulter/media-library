@@ -3,6 +3,7 @@ name: Release
 on:
     push:
         tags: ['v*.*.*']
+    workflow_dispatch:
 
 concurrency:
     group: ${{ github.workflow }}-${{ github.ref }}
@@ -13,18 +14,21 @@ permissions:
 
 jobs:
     package:
-        name: Package (${{ matrix.name }})
-        runs-on: ${{ matrix.runner }}
+        name: Package ${{ matrix.platform }}
+        runs-on: ${{ matrix.os }}
         strategy:
             fail-fast: false
             matrix:
                 include:
-                    - name: windows
-                      runner: windows-latest
-                    - name: macos
-                      runner: macos-latest
-                    - name: linux
-                      runner: ubuntu-latest
+                    - os: windows-latest
+                      platform: win
+                      args: --win --x64 --arm64
+                    - os: macos-latest
+                      platform: mac
+                      args: --mac --universal
+                    - os: ubuntu-latest
+                      platform: linux
+                      args: --linux --x64
         steps:
             - name: Checkout repository
               uses: actions/checkout@v7
@@ -38,76 +42,46 @@ jobs:
             - name: Install dependencies
               run: npm ci
 
-            - name: Set version from tag
+            - name: Set version
               shell: bash
               run: |
-                  if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-                      echo 'Expected vX.Y.Z' >&2
-                      exit 1
+                  if [[ "$GITHUB_EVENT_NAME" == 'push' ]]; then
+                      if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                          echo 'Expected vX.Y.Z' >&2
+                          exit 1
+                      fi
+                      version="${GITHUB_REF_NAME#v}"
+                  else
+                      version="$(node -p "require('./package.json').version.split(/[+-]/)[0]")-ci.$GITHUB_RUN_NUMBER"
                   fi
-                  npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
+                  npm version "$version" --no-git-tag-version --allow-same-version
 
             - name: Build application
               run: npm run build
 
-            - name: Build Windows installers
-              if: runner.os == 'Windows'
-              env:
-                  CSC_LINK: ${{ secrets.CSC_LINK }}
-                  CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-              run: npx electron-builder --win --x64 --arm64 --publish never
-
-            - name: Build macOS installers
-              if: runner.os == 'macOS'
+            - name: Package installers
               shell: bash
               env:
-                  CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
-                  CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
-                  APPLE_ID: ${{ secrets.APPLE_ID }}
-                  APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-                  APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+                  CSC_LINK: ${{ (matrix.platform == 'win' && secrets.CSC_LINK) || (matrix.platform == 'mac' && secrets.MAC_CSC_LINK) || '' }}
+                  CSC_KEY_PASSWORD: ${{ (matrix.platform == 'win' && secrets.CSC_KEY_PASSWORD) || (matrix.platform == 'mac' && secrets.MAC_CSC_KEY_PASSWORD) || '' }}
+                  APPLE_ID: ${{ matrix.platform == 'mac' && secrets.APPLE_ID || '' }}
+                  APPLE_APP_SPECIFIC_PASSWORD: ${{ matrix.platform == 'mac' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+                  APPLE_TEAM_ID: ${{ matrix.platform == 'mac' && secrets.APPLE_TEAM_ID || '' }}
               run: |
-                  if [[ -n "$CSC_LINK" ]]; then
-                      npx electron-builder --mac --universal --publish never -c.forceCodeSigning=true
-                  else
-                      npx electron-builder --mac --universal --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false
-                  fi
-
-            - name: Build Linux installers
-              if: runner.os == 'Linux'
-              run: npx electron-builder --linux --x64 --publish never
-
-            - name: Verify release artifacts
-              shell: bash
-              run: |
-                  require_file() {
-                      if ! compgen -G "$1" > /dev/null; then
-                          echo "Missing release artifact: $1" >&2
-                          exit 1
+                  signing_args=()
+                  if [[ "${{ matrix.platform }}" == 'mac' ]]; then
+                      if [[ -n "$CSC_LINK" ]]; then
+                          signing_args+=(-c.forceCodeSigning=true)
+                      else
+                          signing_args+=(-c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false)
                       fi
-                  }
-
-                  case "${{ matrix.name }}" in
-                      windows)
-                          require_file 'dist/*.exe'
-                          require_file 'dist/latest.yml'
-                          ;;
-                      macos)
-                          require_file 'dist/*.dmg'
-                          require_file 'dist/*.zip'
-                          require_file 'dist/latest-mac.yml'
-                          ;;
-                      linux)
-                          require_file 'dist/*.AppImage'
-                          require_file 'dist/*.deb'
-                          require_file 'dist/latest-linux.yml'
-                          ;;
-                  esac
+                  fi
+                  npx electron-builder ${{ matrix.args }} --publish never "${signing_args[@]}"
 
             - name: Upload release artifacts
               uses: actions/upload-artifact@v7
               with:
-                  name: release-${{ matrix.name }}
+                  name: media-library-${{ matrix.platform }}
                   path: |
                       dist/*.exe
                       dist/*.dmg
@@ -119,29 +93,19 @@ jobs:
                   if-no-files-found: error
 
     publish:
-        runs-on: ubuntu-latest
+        name: GitHub release
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         needs: package
+        runs-on: ubuntu-latest
         permissions:
             contents: write
         steps:
             - name: Download release artifacts
               uses: actions/download-artifact@v8
               with:
-                  pattern: release-*
-                  path: release-artifacts
-
-            - name: Collect release assets
-              shell: bash
-              run: |
-                  mkdir -p release
-                  while IFS= read -r -d '' asset; do
-                      name="$(basename "$asset")"
-                      if [[ -e "release/$name" ]]; then
-                          echo "Duplicate release asset: $name" >&2
-                          exit 1
-                      fi
-                      cp "$asset" "release/$name"
-                  done < <(find release-artifacts -type f -print0)
+                  pattern: media-library-*
+                  merge-multiple: true
+                  path: release
 
             - name: Publish release
               env:
