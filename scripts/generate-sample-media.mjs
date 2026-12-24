@@ -531,6 +531,7 @@ const generate = async () => {
     const movieCount = movies.filter(
         (m) => !m.file.endsWith('.txt') && !m.file.endsWith('.nfo')
     ).length;
+
     console.log(`Sample media library created at ${testMediaRoot}`);
     console.log(
         `Movies directory: ${moviesRoot} (${movieCount} video files, ${movies.length - movieCount} non-video)`
