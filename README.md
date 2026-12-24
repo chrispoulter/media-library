@@ -41,6 +41,30 @@ The lockfile pins the tested dependency resolution. Keep Electron current and re
 | `npm run build:mac`    | macOS installer (run on macOS)                               |
 | `npm run build:linux`  | Linux AppImage and DEB (run on Linux)                        |
 
+## Development helpers
+
+Generate placeholder movie and episode files for manual testing:
+
+```bash
+npm run generate:sample-media
+```
+
+Set the media folders in Settings to `test-media/movies` and `test-media/tv-shows`. The generated files use real titles, varied video extensions and staggered modification dates, but do not contain playable video. The directory is ignored by Git. Rerunning the script updates generated placeholders without deleting or overwriting other files.
+
+Regenerate the application and installer icons from `resources/icon.svg`:
+
+```bash
+npm run generate:icons
+```
+
+To use another SVG or raster image, pass its path explicitly:
+
+```bash
+npm run generate:icons -- path/to/source.png
+```
+
+The script writes `resources/icon.png`, `build/icon.png`, `build/icon.ico` (multiple Windows sizes) and `build/icon.icns` (macOS). Commit the generated icons when changing the artwork.
+
 ## Architecture
 
 ```text

@@ -12,3 +12,4 @@ playwright-report/
 *.pem
 *.log
 .DS_Store
+test-media/

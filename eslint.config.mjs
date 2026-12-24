@@ -14,6 +14,7 @@ export default defineConfig(
       'coverage/**',
       'playwright-report/**',
       'test-results/**',
+      'test-media/**',
     ],
   },
   js.configs.recommended,
