@@ -17,6 +17,7 @@ test('scans media, browses episodes, and restores settings after restart', async
   try {
     app = await launch();
     let page = await app.firstWindow();
+    await page.emulateMedia({ colorScheme: 'light' });
     await expect(page.getByRole('heading', { name: 'Recently added' })).toBeVisible();
     if (process.platform !== 'darwin') {
       const window = await app.browserWindow(page);
@@ -31,6 +32,10 @@ test('scans media, browses episodes, and restores settings after restart', async
     await page.getByRole('button', { name: 'Save settings' }).click();
     await expect(page.getByText('Settings saved')).toBeVisible();
     await expect(page.locator('html')).toHaveClass(/dark/);
+    await expect(page.locator('[data-sonner-toaster]')).toHaveAttribute(
+      'data-sonner-theme',
+      'dark',
+    );
     await page.getByRole('link', { name: 'Movies', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Example Movie' })).toBeVisible();
     await page.getByLabel('Search library').fill('not found');
@@ -45,6 +50,28 @@ test('scans media, browses episodes, and restores settings after restart', async
     await expect(page.getByRole('heading', { name: 'Example Movie' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Sample Show' })).toBeVisible();
     await expect(page.locator('html')).toHaveClass(/dark/);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    await page.getByLabel('Theme').selectOption('light');
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await expect(page.locator('html')).not.toHaveClass(/dark/);
+    await expect(page.locator('[data-sonner-toaster]')).toHaveAttribute(
+      'data-sonner-theme',
+      'light',
+    );
+    await page.getByLabel('Theme').selectOption('system');
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await expect(page.locator('[data-sonner-toaster]')).toHaveAttribute(
+      'data-sonner-theme',
+      'dark',
+    );
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(page.locator('html')).not.toHaveClass(/dark/);
+    await expect(page.locator('[data-sonner-toaster]')).toHaveAttribute(
+      'data-sonner-theme',
+      'light',
+    );
   } finally {
     await app?.close().catch(() => undefined);
     await rm(userData, { recursive: true, force: true });

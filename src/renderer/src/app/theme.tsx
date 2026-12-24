@@ -1,17 +1,27 @@
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { Toaster } from 'sonner';
 import { useSettings } from '../features/settings/use-settings';
-export function ThemeSync() {
-  const theme = useSettings().data?.theme ?? 'system';
+
+const systemThemeQuery = '(prefers-color-scheme: dark)';
+
+function subscribeSystemTheme(onChange: () => void) {
+  const media = matchMedia(systemThemeQuery);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
+function getSystemTheme() {
+  return matchMedia(systemThemeQuery).matches ? 'dark' : 'light';
+}
+
+export function AppTheme() {
+  const preference = useSettings().data?.theme ?? 'system';
+  const systemTheme = useSyncExternalStore(subscribeSystemTheme, getSystemTheme);
+  const theme = preference === 'system' ? systemTheme : preference;
+
   useEffect(() => {
-    const media = matchMedia('(prefers-color-scheme: dark)');
-    const update = () =>
-      document.documentElement.classList.toggle(
-        'dark',
-        theme === 'dark' || (theme === 'system' && media.matches),
-      );
-    update();
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
+    document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [theme]);
-  return null;
+
+  return <Toaster position="bottom-right" richColors theme={theme} />;
 }
