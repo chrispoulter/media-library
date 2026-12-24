@@ -51,7 +51,7 @@ export function LibraryPage({ mode }: { mode: 'recent' | 'movie' | 'tv' }) {
 
   const candidates =
     mode === 'recent'
-      ? [...(state?.items ?? [])].sort((a, b) => b.addedAt - a.addedAt).slice(0, 30)
+      ? [...(state?.items ?? [])].sort((a, b) => b.addedAt - a.addedAt).slice(0, 100)
       : (state?.items ?? []).filter((item) => item.kind === mode);
 
   const visible = candidates
