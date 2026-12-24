@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { channels, type DesktopApi, type UpdateState } from '../shared/contracts';
 
+import { channels, type DesktopApi, type UpdateState } from '../shared/contracts';
 import type { LibrarySnapshot } from '../shared/library';
 
 const api: DesktopApi = {
@@ -14,7 +14,9 @@ const api: DesktopApi = {
     subscribe: (listener) => {
       const wrapper = (_event: Electron.IpcRendererEvent, state: LibrarySnapshot) =>
         listener(state);
+
       ipcRenderer.on(channels.libraryChanged, wrapper);
+
       return () => ipcRenderer.removeListener(channels.libraryChanged, wrapper);
     },
   },
@@ -34,9 +36,12 @@ const api: DesktopApi = {
     install: () => ipcRenderer.invoke(channels.updatesInstall),
     subscribe: (listener) => {
       const wrapper = (_event: Electron.IpcRendererEvent, state: UpdateState) => listener(state);
+
       ipcRenderer.on(channels.updatesChanged, wrapper);
+
       return () => ipcRenderer.removeListener(channels.updatesChanged, wrapper);
     },
   },
 };
+
 contextBridge.exposeInMainWorld('api', api);

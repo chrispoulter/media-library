@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { safeStorage } from 'electron';
+
 import { credentials } from './credentials';
 
 vi.mock('electron', () => ({
@@ -20,6 +21,7 @@ describe('credential storage', () => {
 
   it('stores the asynchronous encryption result as base64', async () => {
     const ciphertext = Buffer.from([0x12, 0x34, 0x56]);
+
     vi.mocked(safeStorage.encryptStringAsync).mockResolvedValue(ciphertext);
     await expect(credentials.encrypt('test-token')).resolves.toBe(ciphertext.toString('base64'));
     expect(safeStorage.encryptStringAsync).toHaveBeenCalledWith('test-token');
@@ -27,7 +29,9 @@ describe('credential storage', () => {
 
   it('decodes stored ciphertext and returns the async decryption result and rotation flag', async () => {
     const ciphertext = Buffer.from([0x12, 0x34, 0x56]);
+
     const result = { result: 'test-token', shouldReEncrypt: true };
+
     vi.mocked(safeStorage.decryptStringAsync).mockResolvedValue(result);
     await expect(credentials.decrypt(ciphertext.toString('base64'))).resolves.toEqual(result);
     expect(safeStorage.decryptStringAsync).toHaveBeenCalledWith(ciphertext);

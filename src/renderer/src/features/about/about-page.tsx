@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
+
 export function AboutPage() {
   const { data, isPending, isError } = useQuery({
     queryKey: ['app-info'],
     queryFn: () => window.api.app.info(),
     staleTime: Infinity,
   });
+
   return (
     <div className="max-w-xl space-y-5">
       <h1 className="text-2xl font-semibold">About</h1>

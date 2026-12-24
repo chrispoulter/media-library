@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
+
 import { cn } from '../../lib/utils';
 
 const buttonVariants = cva(
@@ -16,6 +17,7 @@ const buttonVariants = cva(
     defaultVariants: { variant: 'default', size: 'default' },
   },
 );
+
 export function Button({
   className,
   variant,

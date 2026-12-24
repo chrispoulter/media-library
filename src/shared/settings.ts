@@ -10,6 +10,7 @@ export const settingsSchema = z
   .strict();
 
 export type Settings = z.infer<typeof settingsSchema>;
+
 export const defaultSettings: Settings = {
   theme: 'system',
   displayName: '',

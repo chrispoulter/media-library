@@ -1,35 +1,50 @@
-import { _electron, expect, test } from '@playwright/test';
 import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { _electron, expect, test } from '@playwright/test';
+
 test('scans media, browses episodes, and restores settings after restart', async () => {
   const userData = await mkdtemp(join(tmpdir(), 'electron-starter-'));
+
   const movies = join(userData, 'movies');
+
   const tv = join(userData, 'tv');
+
   await mkdir(movies);
   await mkdir(tv);
   await writeFile(join(movies, 'Example.Movie.2024.mkv'), '');
+
   const olderMovie = join(movies, 'Another.Movie.2023.mkv');
+
   await writeFile(olderMovie, '');
   await utimes(olderMovie, new Date('2023-01-01'), new Date('2023-01-01'));
   await writeFile(join(tv, 'Sample.Show.S01E02.Second.mkv'), '');
+
   const launch = () =>
     _electron.launch({ args: ['.'], env: { ...process.env, STARTER_TEST_USER_DATA: userData } });
+
   let app: Awaited<ReturnType<typeof launch>> | undefined;
+
   try {
     app = await launch();
+
     let page = await app.firstWindow();
+
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(page.getByRole('heading', { name: 'Recently added' })).toBeVisible();
     await expect(page.getByLabel('Sort titles')).toHaveValue('recent');
+
     if (process.platform !== 'darwin') {
       const window = await app.browserWindow(page);
+
       expect(await window.evaluate((win) => win.isMenuBarAutoHide())).toBe(true);
       expect(await window.evaluate((win) => win.isMenuBarVisible())).toBe(false);
       await window.dispose();
     }
+
     await page.getByRole('link', { name: 'Settings', exact: true }).click();
+
     if (process.platform === 'win32') {
       // With no media folders configured, saving and reading a test credential avoids TMDB calls.
       await page.getByLabel('TMDB read access token').fill('test-token-not-a-real-credential');
@@ -41,6 +56,7 @@ test('scans media, browses episodes, and restores settings after restart', async
       await page.getByRole('button', { name: 'Remove token', exact: true }).click();
       await expect(page.getByText('TMDB token removed', { exact: true })).toBeVisible();
     }
+
     await page.getByLabel('Theme').selectOption('dark');
     await page.getByLabel('Movies folder').fill(movies);
     await page.getByLabel('TV shows folder').fill(tv);
@@ -65,7 +81,9 @@ test('scans media, browses episodes, and restores settings after restart', async
     await expect(page.getByRole('heading', { name: 'Season 1' })).toBeVisible();
     await expect(page.getByText('Second', { exact: true })).toBeVisible();
     await app.close();
+
     const logs = await readFile(join(userData, 'logs', 'main.log'), 'utf8');
+
     expect(logs).toContain('Application started');
     expect(logs).toContain('Settings saved');
     expect(logs).toContain('Media scan completed');

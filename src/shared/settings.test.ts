@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { settingsSchema, defaultSettings } from './settings';
 
 describe('settings contract', () => {

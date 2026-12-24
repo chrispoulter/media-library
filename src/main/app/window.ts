@@ -1,11 +1,15 @@
-import { BrowserWindow, Menu, app, session } from 'electron';
 import { join } from 'node:path';
+
+import { BrowserWindow, Menu, app, session } from 'electron';
+
 import { WindowStateStore } from '../infrastructure/window-state';
 import { log } from '../infrastructure/logger';
 
 export function createWindow(rendererFile: string, devUrl?: string) {
   const store = new WindowStateStore();
+
   const { maximized, ...bounds } = store.load();
+
   const window = new BrowserWindow({
     ...bounds,
     minWidth: 640,
@@ -21,6 +25,7 @@ export function createWindow(rendererFile: string, devUrl?: string) {
       devTools: !app.isPackaged,
     },
   });
+
   // Deny permission requests by default. Add explicit allowlists if a project needs them.
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) =>
     callback(false),
@@ -33,7 +38,10 @@ export function createWindow(rendererFile: string, devUrl?: string) {
     log.error('Renderer terminated', details.reason),
   );
   window.once('ready-to-show', () => {
-    if (maximized) window.maximize();
+    if (maximized) {
+      window.maximize();
+    }
+
     window.show();
   });
   window.on('close', () => {
@@ -60,9 +68,17 @@ export function createWindow(rendererFile: string, devUrl?: string) {
       { role: 'windowMenu' },
     ]),
   );
+
   // Keep the native menu and accelerators; Alt reveals it on Windows and Linux.
-  if (process.platform !== 'darwin') window.setMenuBarVisibility(false);
-  if (devUrl) void window.loadURL(devUrl);
-  else void window.loadFile(rendererFile);
+  if (process.platform !== 'darwin') {
+    window.setMenuBarVisibility(false);
+  }
+
+  if (devUrl) {
+    void window.loadURL(devUrl);
+  } else {
+    void window.loadFile(rendererFile);
+  }
+
   return window;
 }

@@ -1,7 +1,9 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+
 import { describe, expect, it } from 'vitest';
+
 import { defaultSettings } from '../../shared/settings';
 import { isWithin, parseMovie, parseEpisode, scanMedia } from './media-scanner';
 
@@ -63,9 +65,12 @@ describe('media scanner', () => {
   });
   it('recursively discovers videos, groups episodes, and reports missing folders', async () => {
     const root = await mkdtemp(join(tmpdir(), 'media-scan-'));
+
     try {
       const moviesDirectory = join(root, 'movies');
+
       const tvShowsDirectory = join(root, 'tv');
+
       await mkdir(join(moviesDirectory, 'nested'), { recursive: true });
       await mkdir(tvShowsDirectory);
       await writeFile(join(moviesDirectory, 'nested', 'Example.Movie.2024.mkv'), '');
@@ -75,14 +80,18 @@ describe('media scanner', () => {
       await writeFile(join(tvShowsDirectory, 'unrecognised.mp4'), '');
       await writeFile(join(tvShowsDirectory, 'The Office (2001) S01E01.mkv'), '');
       await writeFile(join(tvShowsDirectory, 'The Office (2005) S01E01.mkv'), '');
+
       const result = await scanMedia(
         { ...defaultSettings, moviesDirectory, tvShowsDirectory },
         new AbortController().signal,
       );
+
       expect(result.items).toHaveLength(4);
       expect(result.files.size).toBe(5);
       expect(result.warnings).toHaveLength(1);
+
       const show = result.items.find((item) => item.kind === 'tv' && item.name === 'Show');
+
       expect(
         result.items
           .filter((item) => item.name === 'The Office')
@@ -90,10 +99,12 @@ describe('media scanner', () => {
           .sort(),
       ).toEqual(['2001', '2005']);
       expect(show?.kind === 'tv' && show.episodes.map((episode) => episode.season)).toEqual([1, 2]);
+
       const missing = await scanMedia(
         { ...defaultSettings, moviesDirectory: join(root, 'missing') },
         new AbortController().signal,
       );
+
       expect(missing.warnings).toHaveLength(1);
     } finally {
       await rm(root, { recursive: true, force: true });

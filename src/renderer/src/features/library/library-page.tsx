@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Film, Tv, Play, RefreshCw, Search, ArrowLeft, FolderOpen } from 'lucide-react';
 import { toast } from 'sonner';
+
 import type { MediaItem } from '../../../../shared/library';
 import { Button } from '../../components/ui/button';
 import { useLibrary } from './use-library';
@@ -14,9 +15,12 @@ const play = (id: string) =>
         'Unable to open this file. Check that it is available and that a media player is installed.',
       ),
     );
+
 function Poster({ item }: { item: MediaItem }) {
   const [failed, setFailed] = useState(false);
+
   const Icon = item.kind === 'movie' ? Film : Tv;
+
   return (
     <div className="relative flex aspect-[2/3] w-full items-center justify-center overflow-hidden rounded-lg bg-muted">
       {item.poster && !failed ? (
@@ -34,19 +38,27 @@ function Poster({ item }: { item: MediaItem }) {
     </div>
   );
 }
+
 export function LibraryPage({ mode }: { mode: 'recent' | 'movie' | 'tv' }) {
   const query = useLibrary();
+
   const [search, setSearch] = useState('');
+
   const [sort, setSort] = useState(mode === 'recent' ? 'recent' : 'name');
+
   const title = mode === 'recent' ? 'Recently added' : mode === 'movie' ? 'Movies' : 'TV shows';
+
   const state = query.data;
+
   const candidates =
     mode === 'recent'
       ? [...(state?.items ?? [])].sort((a, b) => b.addedAt - a.addedAt).slice(0, 30)
       : (state?.items ?? []).filter((item) => item.kind === mode);
+
   const visible = candidates
     .filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()))
     .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : b.addedAt - a.addedAt));
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -160,11 +172,15 @@ export function LibraryPage({ mode }: { mode: 'recent' | 'movie' | 'tv' }) {
     </div>
   );
 }
+
 export function TitlePage() {
   const { id } = useParams();
+
   const query = useLibrary();
+
   const item = query.data?.items.find((item) => item.id === id);
-  if (!item)
+
+  if (!item) {
     return (
       <div>
         <Link to="/" className="text-primary">
@@ -177,7 +193,10 @@ export function TitlePage() {
         </p>
       </div>
     );
+  }
+
   const seasons = item.kind === 'tv' ? [...new Set(item.episodes.map((e) => e.season))] : [];
+
   return (
     <div className="space-y-6">
       <Link

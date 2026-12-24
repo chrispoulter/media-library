@@ -1,7 +1,8 @@
-import log from 'electron-log/main';
-import { app, shell } from 'electron';
 import { join } from 'node:path';
 import { mkdir } from 'node:fs/promises';
+
+import log from 'electron-log/main';
+import { app, shell } from 'electron';
 
 export function initLogger() {
   log.transports.file.resolvePathFn = () => join(app.getPath('logs'), 'main.log');
@@ -20,8 +21,14 @@ export function initLogger() {
 
 export async function openLogs() {
   const folder = app.getPath('logs');
+
   await mkdir(folder, { recursive: true });
+
   const error = await shell.openPath(folder);
-  if (error) throw new Error(error);
+
+  if (error) {
+    throw new Error(error);
+  }
 }
+
 export { log };

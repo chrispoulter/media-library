@@ -1,6 +1,7 @@
 import { app, dialog, ipcMain, type WebContents } from 'electron';
-import type { LibraryService } from '../services/library.service';
 import { z } from 'zod';
+
+import type { LibraryService } from '../services/library.service';
 import { channels } from '../../shared/contracts';
 import type { SettingsService } from '../services/settings.service';
 import type { UpdateService } from '../services/update.service';
@@ -18,22 +19,30 @@ export function registerHandlers(deps: {
   const handle = (channel: string, handler: (input: unknown) => unknown) => {
     ipcMain.handle(channel, async (event, input: unknown) => {
       assertTrustedSender(event, deps.getContents(), deps.rendererFile, deps.devUrl);
+
       return handler(input);
     });
   };
+
   handle(channels.settingsGet, () => deps.settings.get());
   handle(channels.settingsSave, (input) => {
     const before = deps.settings.get();
+
     const after = deps.settings.save(input);
+
     const changed = (Object.keys(after) as Array<keyof typeof after>).filter(
       (key) => before[key] !== after[key],
     );
+
     log.info('Settings saved', { changed });
+
     if (
       before.moviesDirectory !== after.moviesDirectory ||
       before.tvShowsDirectory !== after.tvShowsDirectory
-    )
+    ) {
       void deps.library.refresh();
+    }
+
     return after;
   });
   handle(channels.libraryGet, () => deps.library.get());
@@ -50,6 +59,7 @@ export function registerHandlers(deps: {
   );
   handle(channels.selectDirectory, async () => {
     const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });
+
     return result.canceled ? undefined : result.filePaths[0];
   });
   handle(channels.tokenGet, () => deps.library.hasToken());

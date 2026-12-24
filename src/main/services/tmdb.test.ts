@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+
 import { selectMetadata, tmdbSearchUrl } from './tmdb';
 import { parseMovie } from './media-scanner';
 
 describe('TMDB search', () => {
   it('uses the primary movie release year and encodes the title', () => {
     const url = tmdbSearchUrl({ kind: 'movie', name: 'Wonder Woman 1984', year: '2020' });
+
     expect(url.pathname).toBe('/3/search/movie');
     expect(url.searchParams.get('query')).toBe('Wonder Woman 1984');
     expect(url.searchParams.get('primary_release_year')).toBe('2020');
@@ -13,6 +15,7 @@ describe('TMDB search', () => {
 
   it('uses the TV premiere year, not the year of any episode', () => {
     const url = tmdbSearchUrl({ kind: 'tv', name: 'The Office', year: '2005' });
+
     expect(url.pathname).toBe('/3/search/tv');
     expect(url.searchParams.get('first_air_date_year')).toBe('2005');
     expect(url.searchParams.has('year')).toBe(false);
@@ -33,6 +36,7 @@ describe('TMDB search', () => {
         ],
       },
     );
+
     expect(result).toEqual({ poster: 'https://image.tmdb.org/t/p/w342/right.jpg', year: '2021' });
   });
 
@@ -96,12 +100,14 @@ describe('TMDB search', () => {
     ['X-Men 2 (2003).mp4', 'X2', '2003'],
   ])('uses TMDB-ranked alternate title for %s', (filename, title, year) => {
     const item = { kind: 'movie' as const, ...parseMovie(filename) };
+
     const result = selectMetadata(item, {
       results: [
         { title, release_date: year + '-01-01', poster_path: '/correct.jpg' },
         { title: 'Other result', release_date: year + '-01-01', poster_path: '/other.jpg' },
       ],
     });
+
     expect(result?.poster).toBe('https://image.tmdb.org/t/p/w342/correct.jpg');
   });
 });

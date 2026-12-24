@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
+
 import { settingsSchema, type Settings } from '../../../../shared/settings';
 import { Button } from '../../components/ui/button';
 import { useSettings, useSaveSettings } from './use-settings';
@@ -10,20 +11,24 @@ import { UpdateCard } from './update-card';
 
 export function SettingsForm({ settings }: { settings: Settings }) {
   const save = useSaveSettings();
+
   const form = useForm<Settings>({
     resolver: zodResolver(settingsSchema),
     defaultValues: settings,
     values: settings,
   });
+
   const submit = form.handleSubmit(async (values) => {
     try {
       const result = await save.mutateAsync(values);
+
       form.reset(result);
       toast.success('Settings saved');
     } catch {
       toast.error('Could not save settings. Please try again.');
     }
   });
+
   return (
     <form className="space-y-5 rounded-xl border border-border bg-card p-5" onSubmit={submit}>
       <div>
@@ -67,7 +72,10 @@ export function SettingsForm({ settings }: { settings: Settings }) {
               onClick={async () => {
                 try {
                   const path = await window.api.library.selectDirectory();
-                  if (path) form.setValue(key, path, { shouldDirty: true });
+
+                  if (path) {
+                    form.setValue(key, path, { shouldDirty: true });
+                  }
                 } catch {
                   toast.error('Could not open folder picker.');
                 }
@@ -97,8 +105,10 @@ export function SettingsForm({ settings }: { settings: Settings }) {
     </form>
   );
 }
+
 export function SettingsPage() {
   const query = useSettings();
+
   return (
     <div className="max-w-2xl space-y-5">
       <header>
@@ -139,9 +149,13 @@ export function SettingsPage() {
 
 function MetadataSettings() {
   const client = useQueryClient();
+
   const [token, setToken] = useState('');
+
   const key = ['tmdb-token'] as const;
+
   const query = useQuery({ queryKey: key, queryFn: () => window.api.library.hasToken() });
+
   const save = useMutation({
     mutationFn: (value: string) => window.api.library.setToken(value),
     onSuccess: (hasToken) => {
@@ -152,6 +166,7 @@ function MetadataSettings() {
     onError: () =>
       toast.error('Could not update token. Check that secure credential storage is available.'),
   });
+
   return (
     <section className="space-y-4 rounded-xl border border-border bg-card p-5">
       <h2 className="font-semibold">Movie and TV metadata</h2>

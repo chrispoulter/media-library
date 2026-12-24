@@ -1,21 +1,27 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button } from '../../components/ui/button';
 import { toast } from 'sonner';
 
+import { Button } from '../../components/ui/button';
+
 const key = ['updates'] as const;
+
 export function UpdateCard() {
   const client = useQueryClient();
+
   const { data, isError } = useQuery({
     queryKey: key,
     queryFn: () => window.api.updates.get(),
     staleTime: Infinity,
   });
+
   useEffect(
     () => window.api.updates.subscribe((state) => client.setQueryData(key, state)),
     [client],
   );
+
   const status = data?.status ?? 'idle';
+
   const descriptions = {
     disabled: 'Updates are disabled in development.',
     idle: 'Check whether a new version is available.',
@@ -26,8 +32,10 @@ export function UpdateCard() {
     ready: 'Update ready. Restart to install.',
     error: data?.message ?? 'Update check failed.',
   };
+
   const run = (action: () => Promise<void>) =>
     void action().catch(() => toast.error('Update request failed.'));
+
   return (
     <section className="rounded-xl border border-border bg-card p-5">
       <h2 className="font-semibold">Application updates</h2>

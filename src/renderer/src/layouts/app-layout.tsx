@@ -1,8 +1,10 @@
-import appIcon from '../../../../resources/icon.png';
-import { appConfig } from '../../../shared/app-config';
 import { NavLink, Outlet } from 'react-router-dom';
 import { Film, Clock, Tv, Settings, Info } from 'lucide-react';
+
+import appIcon from '../../../../resources/icon.png';
+import { appConfig } from '../../../shared/app-config';
 import { cn } from '../lib/utils';
+
 const nav = [
   { to: '/', name: 'Recently added', icon: Clock },
   { to: '/movies', name: 'Movies', icon: Film },
@@ -10,6 +12,7 @@ const nav = [
   { to: '/settings', name: 'Settings', icon: Settings },
   { to: '/about', name: 'About', icon: Info },
 ];
+
 export function AppLayout() {
   return (
     <div className="flex h-full overflow-hidden">
