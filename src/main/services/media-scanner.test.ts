@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
@@ -103,7 +103,16 @@ describe('media scanner', () => {
       expect(result.files.size).toBe(5);
       expect(result.warnings).toHaveLength(1);
 
+      const movie = result.items.find((item) => item.kind === 'movie');
       const show = result.items.find((item) => item.kind === 'tv' && item.name === 'Show');
+
+      expect(movie).toMatchObject({
+        filePath: await realpath(join(moviesDirectory, 'nested', 'Example.Movie.2024.mkv')),
+      });
+      expect(show?.kind === 'tv' && show.episodes.map((episode) => episode.filePath)).toEqual([
+        await realpath(join(tvShowsDirectory, 'Show.S01E02.mp4')),
+        await realpath(join(tvShowsDirectory, 'Show.S02E01.mkv')),
+      ]);
 
       expect(
         result.items

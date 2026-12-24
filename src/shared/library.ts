@@ -5,6 +5,7 @@ export interface MediaFile {
 }
 
 export interface Episode extends MediaFile {
+  filePath: string;
   season: number;
   episode: number;
 }
@@ -17,6 +18,7 @@ export interface Metadata {
 
 export interface Movie extends MediaFile, Metadata {
   kind: 'movie';
+  filePath: string;
   year?: string;
 }
 

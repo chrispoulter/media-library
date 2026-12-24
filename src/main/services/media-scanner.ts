@@ -185,7 +185,13 @@ export async function scanMedia(settings: Settings, signal: AbortSignal) {
             const addedAt = info.mtimeMs;
 
             if (kind === 'movie') {
-              const movie: Movie = { id: mediaId, kind, addedAt, ...parseMovie(path) };
+              const movie: Movie = {
+                id: mediaId,
+                kind,
+                addedAt,
+                filePath: actual,
+                ...parseMovie(path),
+              };
 
               items.push(movie);
             } else {
@@ -215,6 +221,7 @@ export async function scanMedia(settings: Settings, signal: AbortSignal) {
               const episode: Episode = {
                 id: mediaId,
                 name: parsed.name,
+                filePath: actual,
                 season: parsed.season,
                 episode: parsed.episode,
                 addedAt,

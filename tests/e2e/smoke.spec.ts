@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -76,6 +76,12 @@ test('scans media, browses episodes, and restores settings after restart', async
     await expect(page.locator('article h2')).toHaveText(['Another Movie', 'Example Movie']);
     await page.getByLabel('Sort titles').selectOption('recent');
     await expect(page.locator('article h2')).toHaveText(['Example Movie', 'Another Movie']);
+    await page.getByRole('link', { name: /Example Movie/ }).click();
+    await expect(page.getByRole('heading', { name: 'Example Movie' })).toBeVisible();
+    await expect(
+      page.getByText(await realpath(join(movies, 'Example.Movie.2024.mkv')), { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Back to movies' }).click();
     await page.getByLabel('Search library').fill('not found');
     await expect(page.getByRole('heading', { name: 'No matching titles' })).toBeVisible();
     await page.getByRole('link', { name: 'TV shows', exact: true }).click();
@@ -83,6 +89,9 @@ test('scans media, browses episodes, and restores settings after restart', async
     await page.getByRole('link', { name: /Sample Show/ }).click();
     await expect(page.getByRole('heading', { name: 'Season 1' })).toBeVisible();
     await expect(page.getByText('Second', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(await realpath(join(tv, 'Sample.Show.S01E02.Second.mkv')), { exact: true }),
+    ).toBeVisible();
     await app.close();
 
     const logs = await readFile(join(userData, 'logs', 'main.log'), 'utf8');

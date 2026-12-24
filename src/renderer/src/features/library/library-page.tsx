@@ -222,9 +222,17 @@ export function TitlePage() {
           </p>
           {item.overview && <p className="max-w-2xl text-sm leading-relaxed">{item.overview}</p>}
           {item.kind === 'movie' && (
-            <Button onClick={() => play(item.id)}>
-              <Play className="size-4" /> Play movie
-            </Button>
+            <>
+              <div className="space-y-1">
+                <p className="text-sm font-medium">File path</p>
+                <p className="text-sm wrap-anywhere text-muted-foreground select-text">
+                  {item.filePath}
+                </p>
+              </div>
+              <Button onClick={() => play(item.id)}>
+                <Play className="size-4" /> Play movie
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -242,8 +250,18 @@ export function TitlePage() {
                     <span className="w-8 shrink-0 text-sm text-muted-foreground">
                       {String(episode.episode).padStart(2, '0')}
                     </span>
-                    <span className="flex-1 text-sm">{episode.name}</span>
-                    <Button variant="outline" size="sm" onClick={() => play(episode.id)}>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-sm">{episode.name}</p>
+                      <p className="text-xs wrap-anywhere text-muted-foreground select-text">
+                        {episode.filePath}
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() => play(episode.id)}
+                    >
                       <Play className="size-3" /> Play
                     </Button>
                   </div>
