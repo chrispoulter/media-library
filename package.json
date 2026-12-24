@@ -2,6 +2,7 @@
   "name": "media-library",
   "version": "1.0.0",
   "description": "A media library application built with Electron and Vite.",
+  "type": "module",
   "main": "./out/main/index.js",
   "author": "Chris Poulter",
   "scripts": {
