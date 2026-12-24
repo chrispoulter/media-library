@@ -75,7 +75,7 @@ npm test
 npm run test:e2e
 ```
 
-The end-to-end tests build and launch the Electron application using Playwright and require a desktop-capable environment. Automated tests do not call TMDB or open external media players.
+The end-to-end tests build and launch the Electron application using Playwright and require a desktop-capable environment. On headless Linux, run `xvfb-run -a npm run test:e2e`. Automated tests do not call TMDB or open external media players.
 
 ## Build
 
@@ -83,14 +83,14 @@ The end-to-end tests build and launch the Electron application using Playwright 
 # Windows (NSIS installer)
 npm run build:win
 
-# macOS (DMG)
+# macOS (DMG, ZIP)
 npm run build:mac
 
 # Linux (AppImage, DEB)
 npm run build:linux
 ```
 
-Build output is written to `dist/`. Windows is the primary supported platform and is tested by CI. macOS and Linux build targets are available but are not covered by the release workflow.
+Build output is written to `dist/`. Build on the operating system you are targeting. CI checks each branch on Ubuntu; the release workflow builds and tests on Windows, macOS and Linux.
 
 ## How Media Scanning Works
 
@@ -135,10 +135,13 @@ The script generates `resources/icon.png` and the PNG, ICO and ICNS icons in `bu
 
 ## Local Data
 
-On Windows, application data is stored in:
+Application data is stored in the operating system's standard application-data directory:
 
-- Development: `%APPDATA%\media-library-dev`
-- Installed application: `%APPDATA%\Media Library`
+- Windows: `%APPDATA%`
+- macOS: `~/Library/Application Support/`
+- Linux: `~/.config/` (or `$XDG_CONFIG_HOME`)
+
+The application uses the `media-library-dev` subdirectory in development and `Media Library` when installed.
 
 | File or directory        | Contents                                    |
 | ------------------------ | ------------------------------------------- |
@@ -179,14 +182,27 @@ The main process handles filesystem access and network requests. The renderer ru
 
 ## Releases
 
-The release workflow runs automatically when a version tag is pushed. It builds Windows x64 and ARM64 installers and publishes them to GitHub Releases with the electron-updater metadata.
+The release workflow runs automatically when a version tag is pushed. It builds and tests the following packages on native runners, then publishes all assets and electron-updater metadata in one GitHub Release:
+
+| Platform | Architectures                       | Packages       |
+| -------- | ----------------------------------- | -------------- |
+| Windows  | x64, ARM64                          | NSIS installer |
+| macOS    | Universal (Intel and Apple Silicon) | DMG, ZIP       |
+| Linux    | x64, ARM64                          | AppImage, DEB  |
+
+The desktop tests run on the native runner architecture (Windows x64, macOS ARM64 and both Linux architectures).
 
 ```bash
 git tag v1.0.0
 git push origin v1.0.0
 ```
 
-Use a new version tag for each release. No additional repository secrets are required for unsigned releases. To sign Windows installers, configure the optional `CSC_LINK` and `CSC_KEY_PASSWORD` secrets.
+Use a new version tag for each release. No additional repository secrets are required for unsigned or ad-hoc-signed test builds. Configure these optional repository secrets for signed distribution:
+
+- Windows: `CSC_LINK` and `CSC_KEY_PASSWORD`.
+- macOS: `MAC_CSC_LINK` and `MAC_CSC_KEY_PASSWORD` for a Developer ID Application certificate; `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` for notarization.
+
+Without a Mac signing certificate, the workflow creates ad-hoc-signed builds for testing. These are not suitable for general distribution or automatic updates. macOS requires Developer ID signing and notarization for normal distribution; automatic updates require a properly signed application. Unsigned Windows installers may display security warnings.
 
 Automatic updates require the installed application to be able to access the release feed. Private repositories require an authorized update distribution strategy; do not embed a GitHub access token in the application. Development builds do not check for updates.
 

@@ -3,7 +3,6 @@ name: CI
 on:
     push:
         branches: ['**']
-        tags: ['v*.*.*']
         paths-ignore:
             - '**.md'
             - '.vscode/**'
@@ -20,7 +19,7 @@ permissions:
 
 jobs:
     check:
-        runs-on: windows-latest
+        runs-on: ubuntu-latest
         steps:
             - name: Checkout repository
               uses: actions/checkout@v7
@@ -34,6 +33,9 @@ jobs:
             - name: Install dependencies
               run: npm ci
 
+            - name: Install Linux desktop dependencies
+              run: npx playwright install-deps chromium
+
             - name: Check formatting
               run: npm run format:check
 
@@ -44,4 +46,4 @@ jobs:
               run: npm test
 
             - name: Build and run end-to-end tests
-              run: npm run test:e2e
+              run: xvfb-run -a npm run test:e2e
