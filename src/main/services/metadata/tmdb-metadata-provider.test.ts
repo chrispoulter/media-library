@@ -48,6 +48,7 @@ describe('TMDB search', () => {
         },
       )?.poster,
     ).toContain('/right.jpg');
+
     expect(
       selectMetadata(
         { kind: 'movie', name: 'Spider-Man - Into the Spider-Verse', year: '2018' },
@@ -75,6 +76,7 @@ describe('TMDB search', () => {
         },
       ),
     ).toBeUndefined();
+
     expect(selectMetadata({ kind: 'movie', name: 'Unknown' }, { results: [] })).toBeUndefined();
   });
 
@@ -120,6 +122,7 @@ describe('TMDB metadata provider', () => {
         }),
       ),
     );
+
     const provider = new TmdbMetadataProvider(fetcher);
     const item = { kind: 'movie' as const, name: 'Dune', year: '2021' };
 
@@ -127,12 +130,14 @@ describe('TMDB metadata provider', () => {
       poster: 'https://image.tmdb.org/t/p/w342/dune.jpg',
       year: '2021',
     });
+
     expect(fetcher).toHaveBeenCalledExactlyOnceWith(
       tmdbSearchUrl(item),
       expect.objectContaining({
         headers: { Authorization: 'Bearer test-token', Accept: 'application/json' },
       }),
     );
+
     expect(provider.posterFilename('https://image.tmdb.org/t/p/w342/dune.jpg')).toBe('dune.jpg');
     expect(provider.posterFilename('https://example.com/dune.jpg')).toBeUndefined();
   });

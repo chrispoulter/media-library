@@ -40,9 +40,11 @@ describe('metadata provider storage', () => {
     expect(new MetadataStore(directory, 'tmdb').getEntries()).toEqual({
       title: { overview: 'TMDB description' },
     });
+
     expect(new MetadataStore(directory, 'other').getEntries()).toEqual({
       title: { overview: 'Other description' },
     });
+
     expect(await tmdb.getToken(signal)).toBe('tmdb-secret');
     expect(await other.getToken(signal)).toBe('other-secret');
     expect(await readFile(join(directory, 'media-credentials.json'), 'utf8')).not.toContain(

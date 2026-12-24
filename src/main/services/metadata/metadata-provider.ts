@@ -10,7 +10,6 @@ export interface MetadataProvider {
     token: string,
     signal: AbortSignal,
   ): Promise<Metadata | undefined>;
-  // Validate a provider image URL and return a filesystem-safe, unique filename.
   posterFilename(url: string): string | undefined;
 }
 
