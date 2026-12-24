@@ -1,11 +1,11 @@
 version: 2
+
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
     ignore:
-      # Keep Node.js types aligned with Electron's bundled Node.js runtime.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
     groups:

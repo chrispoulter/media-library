@@ -1,9 +1,12 @@
 name: Release
+
 on:
   push:
     tags: ['v*.*.*']
+
 permissions:
   contents: read
+
 jobs:
   package:
     runs-on: windows-latest
@@ -34,6 +37,7 @@ jobs:
             dist/*.blockmap
             dist/latest*.yml
           if-no-files-found: error
+
   publish:
     runs-on: ubuntu-latest
     needs: package
