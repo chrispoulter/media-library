@@ -67,9 +67,7 @@ if (!lock) {
             }
 
             const settings = new SettingsService();
-
             const updates = new UpdateService();
-
             const provider = new TmdbMetadataProvider();
             const userData = app.getPath('userData');
             const metadataStore = new MetadataStore(userData, provider.info.id);
@@ -127,6 +125,7 @@ if (!lock) {
                     open();
                 }
             });
+
             app.on('before-quit', () => log.info('Application shutting down'));
         })
         .catch((error: unknown) => {
