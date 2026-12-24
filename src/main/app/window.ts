@@ -1,7 +1,5 @@
 import { join } from 'node:path';
-
 import { BrowserWindow, Menu, app, session } from 'electron';
-
 import { WindowStateStore } from '../infrastructure/window-state';
 import { log } from '../infrastructure/logger';
 
@@ -26,10 +24,10 @@ export function createWindow(rendererFile: string, devUrl?: string) {
     },
   });
 
-  // Deny permission requests by default. Add explicit allowlists if a project needs them.
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) =>
     callback(false),
   );
+
   session.defaultSession.setPermissionCheckHandler(() => false);
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event) => event.preventDefault());
@@ -37,6 +35,7 @@ export function createWindow(rendererFile: string, devUrl?: string) {
   window.webContents.on('render-process-gone', (_event, details) =>
     log.error('Renderer terminated', details.reason),
   );
+
   window.once('ready-to-show', () => {
     if (maximized) {
       window.maximize();
@@ -44,6 +43,7 @@ export function createWindow(rendererFile: string, devUrl?: string) {
 
     window.show();
   });
+
   window.on('close', () => {
     try {
       store.save(window);
@@ -51,6 +51,7 @@ export function createWindow(rendererFile: string, devUrl?: string) {
       log.error('Window state save failed', error);
     }
   });
+
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
@@ -69,7 +70,6 @@ export function createWindow(rendererFile: string, devUrl?: string) {
     ]),
   );
 
-  // Keep the native menu and accelerators; Alt reveals it on Windows and Linux.
   if (process.platform !== 'darwin') {
     window.setMenuBarVisibility(false);
   }

@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
-
 import type { Episode, MediaItem, Movie, Show } from '../../shared/library';
 import type { Settings } from '../../shared/settings';
 

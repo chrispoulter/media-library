@@ -1,6 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { Film, Clock, Tv, Settings, Info } from 'lucide-react';
-
 import appIcon from '../../../../resources/icon.png';
 import { appConfig } from '../../../shared/app-config';
 import { cn } from '../lib/utils';

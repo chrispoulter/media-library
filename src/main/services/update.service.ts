@@ -1,6 +1,5 @@
 import { app, BrowserWindow } from 'electron';
 import updater from 'electron-updater';
-
 import { channels, type UpdateState } from '../../shared/contracts';
 import { log } from '../infrastructure/logger';
 
@@ -9,7 +8,6 @@ const { autoUpdater } = updater;
 export class UpdateService {
   private state: UpdateState = { status: app.isPackaged ? 'idle' : 'disabled' };
 
-  // No background download: the user chooses when to download and restart.
   constructor() {
     if (!app.isPackaged) {
       return;

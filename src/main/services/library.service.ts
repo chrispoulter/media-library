@@ -1,10 +1,8 @@
 import { realpath, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
-
 import { shell } from 'electron';
 import Store from 'electron-store';
 import { z } from 'zod';
-
 import type { LibrarySnapshot, MediaItem, Metadata } from '../../shared/library';
 import { credentials } from '../infrastructure/credentials';
 import type { SettingsService } from './settings.service';
@@ -18,7 +16,6 @@ const metadataSchema = z.object({
   year: z.string().optional(),
 });
 
-// New cache namespace: previous title/year matching could contain incorrect posters.
 const key = (item: MediaItem) =>
   JSON.stringify(['v2', item.kind, item.name.toLowerCase(), item.year]);
 
@@ -154,7 +151,6 @@ export class LibraryService {
           try {
             const updated = await credentials.encrypt(token);
 
-            // Do not replace credentials changed or removed during asynchronous work.
             if (!signal.aborted && this.secrets.get('token') === encryptedToken) {
               this.secrets.set('token', updated);
             }
@@ -221,7 +217,6 @@ export class LibraryService {
             this.update({
               metadataStatus: `TMDB returned HTTP ${res.status}. Check your token or try again later.`,
             });
-
             return;
           }
 
@@ -232,7 +227,7 @@ export class LibraryService {
           const metadata = selectMetadata(item, await res.json());
 
           signal.throwIfAborted();
-          // Clear a stale match when a successful search no longer finds a suitable result.
+
           entries[key(item)] = metadata ?? {};
           this.cache.set('entries', { ...cached, ...entries });
 
@@ -282,6 +277,7 @@ export class LibraryService {
       log.error('Library scan or metadata retrieval failed', {
         reason: error instanceof Error ? error.name : 'Unknown error',
       });
+
       this.update({
         scanning: false,
         metadataStatus: 'Unable to refresh library or metadata. Try again.',
@@ -330,6 +326,7 @@ export class LibraryService {
         stage,
         reason: error instanceof Error ? error.name : 'Unknown error',
       });
+
       throw error;
     }
   }

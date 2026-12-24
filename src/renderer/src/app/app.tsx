@@ -1,6 +1,5 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-
 import { AppTheme } from './theme';
 import { AppLayout } from '../layouts/app-layout';
 import { LibraryPage, TitlePage } from '../features/library/library-page';

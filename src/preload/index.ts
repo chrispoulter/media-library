@@ -1,5 +1,4 @@
 import { contextBridge, ipcRenderer } from 'electron';
-
 import { channels, type DesktopApi, type UpdateState } from '../shared/contracts';
 import type { LibrarySnapshot } from '../shared/library';
 

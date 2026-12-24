@@ -25,6 +25,7 @@ export function registerHandlers(deps: {
   };
 
   handle(channels.settingsGet, () => deps.settings.get());
+
   handle(channels.settingsSave, (input) => {
     const before = deps.settings.get();
 
@@ -45,10 +46,13 @@ export function registerHandlers(deps: {
 
     return after;
   });
+
   handle(channels.libraryGet, () => deps.library.get());
+
   handle(channels.libraryRefresh, (input) => {
     void deps.library.refresh(z.boolean().parse(input));
   });
+
   handle(channels.libraryPlay, (input) =>
     deps.library.play(
       z
@@ -57,25 +61,32 @@ export function registerHandlers(deps: {
         .parse(input),
     ),
   );
+
   handle(channels.selectDirectory, async () => {
     const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });
 
     return result.canceled ? undefined : result.filePaths[0];
   });
+
   handle(channels.tokenGet, () => deps.library.hasToken());
+
   handle(channels.tokenSet, (input) =>
     deps.library.setToken(z.string().trim().max(4096).parse(input)),
   );
+
   handle(channels.appInfo, () => ({
     name: app.getName(),
     version: app.getVersion(),
     platform: process.platform,
     development: !app.isPackaged,
   }));
+
   handle(channels.openLogs, () => openLogs());
+
   handle(channels.reportError, (input) => {
     log.error('Renderer error:', z.string().max(2000).parse(input));
   });
+
   handle(channels.updatesGet, () => deps.updates.get());
   handle(channels.updatesCheck, () => deps.updates.check());
   handle(channels.updatesDownload, () => deps.updates.download());

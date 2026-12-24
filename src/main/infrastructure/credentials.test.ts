@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { safeStorage } from 'electron';
-
 import { credentials } from './credentials';
 
 vi.mock('electron', () => ({

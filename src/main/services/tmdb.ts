@@ -1,5 +1,4 @@
 import { z } from 'zod';
-
 import type { MediaItem, Metadata } from '../../shared/library';
 
 const candidateSchema = z.object({
@@ -46,8 +45,6 @@ export function tmdbSearchUrl(item: SearchItem) {
   return url;
 }
 
-// Prefer a matching title and year. TMDB searches alternative names as well as
-// canonical titles, so trust its ranking when the returned titles are not exact.
 export function selectMetadata(item: SearchItem, response: unknown): Metadata | undefined {
   const parsed = responseSchema.parse(response);
 

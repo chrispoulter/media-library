@@ -1,5 +1,4 @@
 import Store from 'electron-store';
-
 import { defaultSettings, settingsSchema, type Settings } from '../../shared/settings';
 import { log } from '../infrastructure/logger';
 

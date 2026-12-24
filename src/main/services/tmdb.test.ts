@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-
 import { selectMetadata, tmdbSearchUrl } from './tmdb';
 import { parseMovie } from './media-scanner';
 

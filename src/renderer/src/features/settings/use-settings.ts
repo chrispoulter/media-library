@@ -1,5 +1,4 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-
 import type { Settings } from '../../../../shared/settings';
 
 export const settingsKey = ['settings'] as const;

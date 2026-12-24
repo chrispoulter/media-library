@@ -1,6 +1,5 @@
 import { join } from 'node:path';
 import { mkdir } from 'node:fs/promises';
-
 import log from 'electron-log/main';
 import { app, shell } from 'electron';
 

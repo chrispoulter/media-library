@@ -1,6 +1,5 @@
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-
 import type { IpcMainInvokeEvent, WebContents } from 'electron';
 
 export function isTrustedUrl(url: string, rendererFile: string, devUrl?: string): boolean {

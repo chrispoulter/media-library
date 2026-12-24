@@ -1,5 +1,3 @@
-// Main-process adapter. Store only the returned ciphertext, never the plaintext.
-// Used for the optional TMDB API read access token.
 import { safeStorage } from 'electron';
 
 async function requireEncryption() {
@@ -14,12 +12,11 @@ async function requireEncryption() {
 export const credentials = {
   async encrypt(value: string): Promise<string> {
     await requireEncryption();
-
     return (await safeStorage.encryptStringAsync(value)).toString('base64');
   },
+
   async decrypt(value: string): Promise<Electron.DecryptStringAsyncReturnValue> {
     await requireEncryption();
-
     return safeStorage.decryptStringAsync(Buffer.from(value, 'base64'));
   },
 };

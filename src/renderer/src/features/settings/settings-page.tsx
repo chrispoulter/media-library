@@ -3,7 +3,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-
 import { settingsSchema, type Settings } from '../../../../shared/settings';
 import { Button } from '../../components/ui/button';
 import { useSettings, useSaveSettings } from './use-settings';

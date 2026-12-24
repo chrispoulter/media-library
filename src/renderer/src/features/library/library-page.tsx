@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Film, Tv, Play, RefreshCw, Search, ArrowLeft, FolderOpen } from 'lucide-react';
 import { toast } from 'sonner';
-
 import type { MediaItem } from '../../../../shared/library';
 import { Button } from '../../components/ui/button';
 import { useLibrary } from './use-library';
@@ -22,7 +21,7 @@ function Poster({ item }: { item: MediaItem }) {
   const Icon = item.kind === 'movie' ? Film : Tv;
 
   return (
-    <div className="relative flex aspect-[2/3] w-full items-center justify-center overflow-hidden rounded-lg bg-muted">
+    <div className="relative flex aspect-2/3 w-full items-center justify-center overflow-hidden rounded-lg bg-muted">
       {item.poster && !failed ? (
         <img
           src={item.poster}

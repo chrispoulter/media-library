@@ -1,8 +1,6 @@
 import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
-
 import { app, BrowserWindow } from 'electron';
-
 import { appConfig } from '../shared/app-config';
 import { initLogger, log } from './infrastructure/logger';
 import { SettingsService } from './services/settings.service';

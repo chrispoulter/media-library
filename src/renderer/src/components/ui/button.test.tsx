@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, cleanup } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-
 import { Button } from './button';
 
 afterEach(cleanup);
+
 it('invokes an enabled button but not a disabled one', () => {
   const click = vi.fn();
 
