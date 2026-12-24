@@ -2,26 +2,13 @@ name: CI
 
 on:
     push:
-        branches: [main]
+        branches: ['**']
+        tags: ['v*.*.*']
         paths-ignore:
-            - '**/*.md'
-            - 'docs/**'
-            - 'LICENSE'
-            - '.gitignore'
+            - '**.md'
             - '.vscode/**'
-            - '.github/dependabot.yml'
-            - '.github/ISSUE_TEMPLATE/**'
-            - '.github/PULL_REQUEST_TEMPLATE/**'
-    pull_request:
-        paths-ignore:
-            - '**/*.md'
-            - 'docs/**'
+            - '**/.gitignore'
             - 'LICENSE'
-            - '.gitignore'
-            - '.vscode/**'
-            - '.github/dependabot.yml'
-            - '.github/ISSUE_TEMPLATE/**'
-            - '.github/PULL_REQUEST_TEMPLATE/**'
     workflow_dispatch:
 
 concurrency:
