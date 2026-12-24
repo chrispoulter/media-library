@@ -9,6 +9,7 @@ import type { SettingsService } from './settings.service';
 import { isVideo, isWithin, scanMedia, type Playable } from './media-scanner';
 import { log } from '../infrastructure/logger';
 import { selectMetadata, tmdbSearchUrl } from './tmdb';
+import type { PosterCache } from './poster-cache';
 
 const metadataSchema = z.object({
   poster: z.string().optional(),
@@ -43,6 +44,7 @@ export class LibraryService {
 
   constructor(
     private readonly settings: SettingsService,
+    private readonly posters: PosterCache,
     private readonly publish: (snapshot: LibrarySnapshot) => void,
   ) {}
 
@@ -123,15 +125,83 @@ export class LibraryService {
         }
       }
 
-      const display = () => scanned.items.map((item) => ({ ...item, ...entries[key(item)] }));
+      const localPosters = new Map<string, string>();
+      const failedPosters = new Set<string>();
 
+      const display = () =>
+        scanned.items.map((item) => {
+          const metadata = entries[key(item)];
+
+          return {
+            ...item,
+            ...metadata,
+            poster: metadata?.poster && localPosters.get(metadata.poster),
+          };
+        });
+
+      const cachedUrls = [
+        ...new Set(Object.values(entries).flatMap((entry) => entry.poster ?? [])),
+      ];
+
+      const missingUrls: string[] = [];
+
+      for (const url of cachedUrls) {
+        signal.throwIfAborted();
+
+        const local = await this.posters.get(url);
+
+        if (local) {
+          localPosters.set(url, local);
+        } else {
+          missingUrls.push(url);
+        }
+      }
+
+      signal.throwIfAborted();
       this.update({ items: display(), warnings: scanned.warnings, scanning: false });
+
+      const downloadPoster = async (url: string) => {
+        if (localPosters.has(url) || failedPosters.has(url)) {
+          return;
+        }
+
+        try {
+          const local = await this.posters.download(url, signal);
+
+          signal.throwIfAborted();
+          localPosters.set(url, local);
+        } catch (error) {
+          signal.throwIfAborted();
+          failedPosters.add(url);
+          log.warn('TMDB poster download failed', {
+            reason: error instanceof Error ? error.name : 'Unknown error',
+          });
+        }
+      };
+
+      // Existing cached metadata contains public poster URLs. Download missing images
+      // without re-querying TMDB or requiring an API token.
+      for (const [index, url] of missingUrls.entries()) {
+        signal.throwIfAborted();
+        this.update({
+          metadataStatus: `Downloading posters (${index + 1}/${missingUrls.length})…`,
+        });
+        await downloadPoster(url);
+        signal.throwIfAborted();
+        this.update({ items: display() });
+      }
+
+      const posterStatus = () =>
+        failedPosters.size
+          ? ` ${failedPosters.size} poster downloads failed; rescan to retry.`
+          : '';
 
       if (!this.hasToken()) {
         log.info('TMDB metadata skipped: no credential configured');
         this.update({
           metadataStatus:
-            'Add a TMDB read access token in Settings to download posters and descriptions.',
+            'Add a TMDB read access token in Settings to download posters and descriptions.' +
+            posterStatus(),
         });
 
         return;
@@ -178,7 +248,7 @@ export class LibraryService {
 
       if (!missing.length) {
         log.info('TMDB metadata up to date', { cachedTitles: scanned.items.length });
-        this.update({ metadataStatus: 'Metadata up to date.' });
+        this.update({ metadataStatus: 'Metadata up to date.' + posterStatus() });
 
         return;
       }
@@ -231,7 +301,10 @@ export class LibraryService {
           entries[key(item)] = metadata ?? {};
           this.cache.set('entries', { ...cached, ...entries });
 
-          if (!metadata?.poster) {
+          if (metadata?.poster) {
+            await downloadPoster(metadata.poster);
+            signal.throwIfAborted();
+          } else {
             missingPosters++;
             log.warn('TMDB poster not found', title);
           }
@@ -256,6 +329,7 @@ export class LibraryService {
           completed,
           postersFound: completed - missingPosters - failed,
           missingPosters,
+          posterDownloadFailures: failedPosters.size,
           failed,
           elapsedMs: Date.now() - metadataStartedAt,
         });
@@ -266,7 +340,7 @@ export class LibraryService {
         ].filter(Boolean);
 
         this.update({
-          metadataStatus: `Metadata refresh complete.${details.length ? ' ' + details.join('; ') + '.' : ''}`,
+          metadataStatus: `Metadata refresh complete.${details.length ? ' ' + details.join('; ') + '.' : ''}${posterStatus()}`,
         });
       }
     } catch (error) {

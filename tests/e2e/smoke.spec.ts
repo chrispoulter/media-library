@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, realpath, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +21,28 @@ test('scans media, browses episodes, and restores settings after restart', async
   await writeFile(olderMovie, '');
   await utimes(olderMovie, new Date('2023-01-01'), new Date('2023-01-01'));
   await writeFile(join(tv, 'Sample.Show.S01E02.Second.mkv'), '');
+
+  // Seed a local poster and its metadata, so the test never needs TMDB or a real credential.
+  const poster = 'https://image.tmdb.org/t/p/w342/example.png';
+  const posterFile = createHash('sha256').update(poster).digest('hex') + '.png';
+
+  await mkdir(join(userData, 'posters'));
+  await writeFile(
+    join(userData, 'posters', posterFile),
+    Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  );
+  await writeFile(
+    join(userData, 'media-metadata.json'),
+    JSON.stringify({
+      entries: {
+        [JSON.stringify(['v2', 'movie', 'example movie', '2024'])]: { poster },
+        [JSON.stringify(['v2', 'tv', 'sample show', undefined])]: { poster },
+      },
+    }),
+  );
 
   const launch = () =>
     _electron.launch({
@@ -78,6 +101,17 @@ test('scans media, browses episodes, and restores settings after restart', async
     await expect(page.locator('article h2')).toHaveText(['Example Movie', 'Another Movie']);
     await page.getByRole('link', { name: /Example Movie/ }).click();
     await expect(page.getByRole('heading', { name: 'Example Movie' })).toBeVisible();
+    await expect(page.locator('img[src^="media-poster:"]')).toHaveAttribute(
+      'src',
+      'media-poster://cache/' + posterFile,
+    );
+    await expect
+      .poll(() =>
+        page
+          .locator('img[src^="media-poster:"]')
+          .evaluate((img: HTMLImageElement) => img.naturalWidth),
+      )
+      .toBe(1);
     await expect(
       page.getByText(await realpath(join(movies, 'Example.Movie.2024.mkv')), { exact: true }),
     ).toBeVisible();
@@ -89,6 +123,13 @@ test('scans media, browses episodes, and restores settings after restart', async
     await page.getByRole('link', { name: /Sample Show/ }).click();
     await expect(page.getByRole('heading', { name: 'Season 1' })).toBeVisible();
     await expect(page.getByText('Second', { exact: true })).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .locator('img[src^="media-poster:"]')
+          .evaluate((img: HTMLImageElement) => img.naturalWidth),
+      )
+      .toBe(1);
     await expect(
       page.getByText(await realpath(join(tv, 'Sample.Show.S01E02.Second.mkv')), { exact: true }),
     ).toBeVisible();
@@ -104,6 +145,16 @@ test('scans media, browses episodes, and restores settings after restart', async
     page = await app.firstWindow();
     await expect(page.getByRole('heading', { name: 'Example Movie' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Sample Show' })).toBeVisible();
+    await expect(page.locator('img[src^="media-poster:"]')).toHaveCount(2);
+    await expect
+      .poll(() =>
+        page
+          .locator('img[src^="media-poster:"]')
+          .evaluateAll((images) =>
+            images.every((image) => (image as HTMLImageElement).naturalWidth === 1),
+          ),
+      )
+      .toBe(true);
     await expect(page.locator('html')).toHaveClass(/dark/);
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.getByRole('link', { name: 'Settings', exact: true }).click();

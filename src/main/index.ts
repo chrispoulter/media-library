@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, protocol } from 'electron';
 import { appConfig } from '../shared/app-config';
 import { initLogger, log } from './infrastructure/logger';
 import { SettingsService } from './services/settings.service';
@@ -9,6 +9,11 @@ import { createWindow } from './app/window';
 import { LibraryService } from './services/library.service';
 import { channels } from '../shared/contracts';
 import { registerHandlers } from './ipc';
+import { PosterCache, posterScheme } from './services/poster-cache';
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: posterScheme, privileges: { standard: true, secure: true } },
+]);
 
 app.setName(appConfig.name);
 
@@ -54,7 +59,13 @@ if (!lock) {
 
       const updates = new UpdateService();
 
-      const library = new LibraryService(settings, (snapshot) => {
+      const posters = new PosterCache(join(app.getPath('userData'), 'posters'));
+
+      protocol.handle(posterScheme, (request) =>
+        request.method === 'GET' ? posters.serve(request.url) : new Response(null, { status: 405 }),
+      );
+
+      const library = new LibraryService(settings, posters, (snapshot) => {
         if (window && !window.isDestroyed()) {
           window.webContents.send(channels.libraryChanged, snapshot);
         }
