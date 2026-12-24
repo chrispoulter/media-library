@@ -89,23 +89,33 @@ test('scans media, browses episodes, and restores settings after restart', async
 
         await page.getByRole('link', { name: 'Settings', exact: true }).click();
 
-        if (process.platform === 'win32') {
-            // With no media folders configured, saving and reading a test credential avoids TMDB calls.
-            await page
-                .getByLabel('TMDB read access token')
-                .fill('test-token-not-a-real-credential');
-            await page
-                .getByRole('button', { name: 'Save token', exact: true })
-                .click();
+        const secureStorageAvailable = await app.evaluate(
+            async ({ safeStorage }) =>
+                (await safeStorage.isAsyncEncryptionAvailable()) &&
+                (process.platform !== 'linux' ||
+                    safeStorage.getSelectedStorageBackend() !== 'basic_text')
+        );
+
+        // With no media folders configured, this exercises credentials without calling TMDB.
+        await page
+            .getByLabel('TMDB read access token')
+            .fill('test-token-not-a-real-credential');
+        await page
+            .getByRole('button', { name: 'Save token', exact: true })
+            .click();
+
+        if (secureStorageAvailable) {
             await expect(
                 page.getByText('TMDB token saved', { exact: true })
             ).toBeVisible();
+
             await page
                 .getByRole('link', { name: 'Recently added', exact: true })
                 .click();
             await expect(
                 page.getByText('Metadata up to date.', { exact: true })
             ).toBeVisible();
+
             await page
                 .getByRole('link', { name: 'Settings', exact: true })
                 .click();
@@ -115,7 +125,39 @@ test('scans media, browses episodes, and restores settings after restart', async
             await expect(
                 page.getByText('TMDB token removed', { exact: true })
             ).toBeVisible();
+        } else {
+            await expect(
+                page.getByText(
+                    'Could not update token. Check that secure credential storage is available.',
+                    { exact: true }
+                )
+            ).toBeVisible();
+
+            await expect(
+                page.getByRole('button', { name: 'Remove token', exact: true })
+            ).toBeDisabled();
+
+            await expect(
+                page.getByRole('button', { name: 'Fetch missing metadata' })
+            ).toBeDisabled();
+
+            await page.getByLabel('TMDB read access token').fill('');
         }
+
+        const savedCredentials = await readFile(
+            join(userData, 'media-credentials.json'),
+            'utf8'
+        ).catch((error: NodeJS.ErrnoException) => {
+            if (error.code === 'ENOENT') {
+                return '';
+            }
+
+            throw error;
+        });
+
+        expect(savedCredentials).not.toContain(
+            'test-token-not-a-real-credential'
+        );
 
         await page.getByLabel('Theme').selectOption('dark');
         await page.getByLabel('Movies folder').fill(movies);

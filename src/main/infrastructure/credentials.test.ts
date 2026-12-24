@@ -60,16 +60,64 @@ describe('credential storage', () => {
         expect(safeStorage.decryptStringAsync).not.toHaveBeenCalled();
     });
 
-    it.skipIf(process.platform !== 'linux')(
-        'rejects the insecure Linux basic_text backend',
-        async () => {
+    it.each(['win32', 'darwin', 'linux'] as const)(
+        'accepts available secure storage on %s',
+        async (platform) => {
+            const originalPlatform = process.platform;
+
+            Object.defineProperty(process, 'platform', { value: platform });
+
+            try {
+                const ciphertext = Buffer.from([0x12, 0x34, 0x56]);
+
+                vi.mocked(safeStorage.encryptStringAsync).mockResolvedValue(
+                    ciphertext
+                );
+
+                await expect(credentials.encrypt('test-token')).resolves.toBe(
+                    ciphertext.toString('base64')
+                );
+
+                if (platform === 'linux') {
+                    expect(
+                        safeStorage.getSelectedStorageBackend
+                    ).toHaveBeenCalledOnce();
+                } else {
+                    expect(
+                        safeStorage.getSelectedStorageBackend
+                    ).not.toHaveBeenCalled();
+                }
+            } finally {
+                Object.defineProperty(process, 'platform', {
+                    value: originalPlatform,
+                });
+            }
+        }
+    );
+
+    it('rejects the insecure Linux basic_text backend', async () => {
+        const originalPlatform = process.platform;
+
+        Object.defineProperty(process, 'platform', { value: 'linux' });
+
+        try {
             vi.mocked(safeStorage.getSelectedStorageBackend).mockReturnValue(
                 'basic_text'
             );
+
             await expect(credentials.encrypt('test-token')).rejects.toThrow(
                 'Secure credential storage'
             );
+            await expect(credentials.decrypt('test')).rejects.toThrow(
+                'Secure credential storage'
+            );
+
             expect(safeStorage.encryptStringAsync).not.toHaveBeenCalled();
+            expect(safeStorage.decryptStringAsync).not.toHaveBeenCalled();
+        } finally {
+            Object.defineProperty(process, 'platform', {
+                value: originalPlatform,
+            });
         }
-    );
+    });
 });

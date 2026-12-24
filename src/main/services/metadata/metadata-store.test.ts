@@ -3,10 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MetadataStore } from './metadata-store';
+import { credentials } from '../../infrastructure/credentials';
 
 vi.mock('../../infrastructure/credentials', () => ({
     credentials: {
-        encrypt: async (value: string) => Buffer.from(value).toString('base64'),
+        encrypt: vi.fn(async (value: string) =>
+            Buffer.from(value).toString('base64')
+        ),
         decrypt: async (value: string) => ({
             result: Buffer.from(value, 'base64').toString(),
             shouldReEncrypt: false,
@@ -55,6 +58,33 @@ describe('metadata provider storage', () => {
         expect(tmdb.hasToken()).toBe(false);
         expect(other.hasToken()).toBe(true);
         expect(await other.getToken(signal)).toBe('other-secret');
+    });
+
+    it('preserves an existing encrypted credential if secure storage rejects a replacement', async () => {
+        const store = new MetadataStore(directory, 'tmdb');
+
+        await store.setToken('original-token');
+
+        const credentialsPath = join(directory, 'media-credentials.json');
+        const previous = await readFile(credentialsPath, 'utf8');
+
+        vi.mocked(credentials.encrypt).mockRejectedValueOnce(
+            new Error(
+                'Secure credential storage is unavailable on this device.'
+            )
+        );
+
+        await expect(store.setToken('replacement-token')).rejects.toThrow(
+            'Secure credential storage'
+        );
+
+        expect(store.hasToken()).toBe(true);
+        expect(await store.getToken(new AbortController().signal)).toBe(
+            'original-token'
+        );
+        expect(await readFile(credentialsPath, 'utf8')).toBe(previous);
+        expect(previous).not.toContain('original-token');
+        expect(previous).not.toContain('replacement-token');
     });
 
     it('rejects unsafe provider identifiers', () => {
