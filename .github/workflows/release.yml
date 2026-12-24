@@ -11,25 +11,38 @@ jobs:
   package:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: npm
-      - run: npm ci
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Set version from tag
         shell: pwsh
         run: |
           if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+$') { throw 'Expected vX.Y.Z' }
           npm version ($env:GITHUB_REF_NAME.Substring(1)) --no-git-tag-version --allow-same-version
-      - run: npm test
-      - run: npm run test:e2e
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build and run end-to-end tests
+        run: npm run test:e2e
+
       - name: Build installers
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
         run: npx electron-builder --win --x64 --arm64 --publish never
-      - uses: actions/upload-artifact@v7
+
+      - name: Upload Windows release artifacts
+        uses: actions/upload-artifact@v7
         with:
           name: windows-release
           path: |
@@ -44,10 +57,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - name: Download Windows release artifacts
+        uses: actions/download-artifact@v8
         with:
           name: windows-release
           path: release
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
