@@ -9,7 +9,13 @@ export function initLogger() {
   log.transports.file.level = 'info';
   log.transports.console.level = 'debug';
   log.errorHandler.startCatching({ showDialog: false });
-  log.info('Application started', app.getVersion());
+  log.info('Application started', {
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    platform: process.platform,
+    arch: process.arch,
+    packaged: app.isPackaged,
+  });
 }
 
 export async function openLogs() {

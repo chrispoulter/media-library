@@ -101,7 +101,7 @@ Packaged applications use Electron's OS-standard user-data path. Development is 
 - Only explicitly exposed IPC methods cross the preload bridge. Validate inputs in the main process; TypeScript types alone are not validation.
 - The TMDB read access token is encrypted using safeStorage and stored separately from ordinary settings. The adapter refuses insecure Linux basic-text fallback. The token is not returned to the renderer. TMDB receives media titles and movie years, never local paths.
 - Do not send tokens through logs or embed secrets in the renderer bundle. No telemetry is enabled.
-- Log rotation is size-based; the app exposes its log folder. Review retention/privacy requirements per project.
+- Logs rotate at approximately 5 MB into `main.old.log`, retaining one previous file. File logs include information, warnings and errors; the development console also includes debug messages. Library scanning and metadata refreshes log counts and timings, and failed lookups or playback may include media titles or filenames. Credentials and request headers are not logged by the library service. Review log contents before sharing, and review retention/privacy requirements per project.
 - Background tasks should be cancellable and kept off the UI thread. Add database access only if requirements justify it.
 
 ## Releases

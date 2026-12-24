@@ -1,5 +1,5 @@
 import { _electron, expect, test } from '@playwright/test';
-import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -65,6 +65,11 @@ test('scans media, browses episodes, and restores settings after restart', async
     await expect(page.getByRole('heading', { name: 'Season 1' })).toBeVisible();
     await expect(page.getByText('Second', { exact: true })).toBeVisible();
     await app.close();
+    const logs = await readFile(join(userData, 'logs', 'main.log'), 'utf8');
+    expect(logs).toContain('Application started');
+    expect(logs).toContain('Settings saved');
+    expect(logs).toContain('Media scan completed');
+    expect(logs).not.toContain('test-token-not-a-real-credential');
     app = await launch();
     page = await app.firstWindow();
     await expect(page.getByRole('heading', { name: 'Example Movie' })).toBeVisible();

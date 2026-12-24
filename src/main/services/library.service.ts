@@ -1,6 +1,7 @@
 import { shell } from 'electron';
 import Store from 'electron-store';
 import { realpath, stat } from 'node:fs/promises';
+import { basename } from 'node:path';
 import { z } from 'zod';
 import type { LibrarySnapshot, MediaItem, Metadata } from '../../shared/library';
 import { credentials } from '../infrastructure/credentials';
@@ -47,6 +48,7 @@ export class LibraryService {
   }
   async setToken(token: string) {
     this.secrets.set('token', token ? await credentials.encrypt(token) : '');
+    log.info(token ? 'TMDB credential saved' : 'TMDB credential removed');
     void this.refresh();
     return this.hasToken();
   }
@@ -61,10 +63,27 @@ export class LibraryService {
     const { signal } = controller;
     this.files.clear();
     this.update({ items: [], scanning: true, warnings: [], metadataStatus: '' });
+    const startedAt = Date.now();
     try {
-      const scanned = await scanMedia(this.settings.get(), signal);
+      const settings = this.settings.get();
+      log.info('Media scan started', {
+        moviesConfigured: Boolean(settings.moviesDirectory),
+        tvConfigured: Boolean(settings.tvShowsDirectory),
+        forceMetadata: force,
+      });
+      const scanned = await scanMedia(settings, signal);
       signal.throwIfAborted();
       this.files = scanned.files;
+      const movies = scanned.items.filter((item) => item.kind === 'movie').length;
+      const shows = scanned.items.filter((item) => item.kind === 'tv');
+      log.info('Media scan completed', {
+        movies,
+        tvShows: shows.length,
+        episodes: shows.reduce((count, show) => count + show.episodes.length, 0),
+        playableFiles: scanned.files.size,
+        elapsedMs: Date.now() - startedAt,
+      });
+      for (const warning of scanned.warnings) log.warn('Media scan warning:', warning);
       const cached = this.cache.get('entries');
       const entries: Record<string, Metadata> = {};
       for (const item of scanned.items) {
@@ -74,6 +93,7 @@ export class LibraryService {
       const display = () => scanned.items.map((item) => ({ ...item, ...entries[key(item)] }));
       this.update({ items: display(), warnings: scanned.warnings, scanning: false });
       if (!this.hasToken()) {
+        log.info('TMDB metadata skipped: no credential configured');
         this.update({
           metadataStatus:
             'Add a TMDB read access token in Settings to download posters and descriptions.',
@@ -100,6 +120,7 @@ export class LibraryService {
         signal.throwIfAborted();
       } catch {
         if (signal.aborted) return;
+        log.warn('Unable to decrypt saved TMDB credential');
         this.update({
           metadataStatus:
             'Unable to access saved TMDB credentials. Re-enter the token in Settings.',
@@ -108,22 +129,30 @@ export class LibraryService {
       }
       const missing = scanned.items.filter((item) => force || !entries[key(item)]?.poster);
       if (!missing.length) {
+        log.info('TMDB metadata up to date', { cachedTitles: scanned.items.length });
         this.update({ metadataStatus: 'Metadata up to date.' });
         return;
       }
+      const metadataStartedAt = Date.now();
+      log.info('TMDB metadata refresh started', { requested: missing.length, force });
       let completed = 0;
       let failed = 0;
       let missingPosters = 0;
       for (const item of missing) {
         signal.throwIfAborted();
         this.update({ metadataStatus: `Downloading metadata (${completed}/${missing.length})…` });
+        const title = { kind: item.kind, title: item.name, year: item.year };
+        log.debug('TMDB searching for title', title);
+        let httpStatus: number | undefined;
         try {
           const res = await fetch(tmdbSearchUrl(item), {
             headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
             signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
           });
           signal.throwIfAborted();
+          httpStatus = res.status;
           if (res.status === 401 || res.status === 403 || res.status === 429) {
+            log.warn('TMDB refresh stopped', { httpStatus, completed, requested: missing.length });
             this.update({
               metadataStatus: `TMDB returned HTTP ${res.status}. Check your token or try again later.`,
             });
@@ -134,18 +163,33 @@ export class LibraryService {
           signal.throwIfAborted();
           // Clear a stale match when a successful search no longer finds a suitable result.
           entries[key(item)] = metadata ?? {};
-          if (!metadata?.poster) missingPosters++;
           this.cache.set('entries', { ...cached, ...entries });
-        } catch {
+          if (!metadata?.poster) {
+            missingPosters++;
+            log.warn('TMDB poster not found', title);
+          }
+        } catch (error) {
           signal.throwIfAborted();
           failed++;
-          log.warn('TMDB request failed for media title', item.kind, item.name);
+          log.warn('TMDB request failed', {
+            ...title,
+            httpStatus,
+            reason: error instanceof Error ? error.name : 'Unknown error',
+          });
         }
         completed++;
         this.update({ items: display() });
         await new Promise((resolve) => setTimeout(resolve, 250));
       }
       if (!signal.aborted) {
+        log.info('TMDB metadata refresh completed', {
+          requested: missing.length,
+          completed,
+          postersFound: completed - missingPosters - failed,
+          missingPosters,
+          failed,
+          elapsedMs: Date.now() - metadataStartedAt,
+        });
         const details = [
           missingPosters > 0 ? `${missingPosters} titles without matching posters` : '',
           failed > 0 ? `${failed} failed requests` : '',
@@ -154,22 +198,40 @@ export class LibraryService {
           metadataStatus: `Metadata refresh complete.${details.length ? ' ' + details.join('; ') + '.' : ''}`,
         });
       }
-    } catch {
+    } catch (error) {
       if (signal.aborted) return;
-      log.warn('Library scan or metadata retrieval failed');
+      log.error('Library scan or metadata retrieval failed', {
+        reason: error instanceof Error ? error.name : 'Unknown error',
+      });
       this.update({
         scanning: false,
         metadataStatus: 'Unable to refresh library or metadata. Try again.',
       });
+    } finally {
+      if (signal.aborted) log.info('Library refresh cancelled');
+      if (this.controller === controller) this.controller = undefined;
     }
   }
   async play(id: string) {
     const file = this.files.get(id);
-    if (!file) throw new Error('File is no longer in the library. Rescan and try again.');
-    const actual = await realpath(file.path);
-    if (!isWithin(file.root, actual) || !isVideo(actual) || !(await stat(actual)).isFile())
-      throw new Error('Media file is unavailable.');
-    const error = await shell.openPath(actual);
-    if (error) throw new Error('Unable to open media in the default player.');
+    let stage = 'lookup';
+    try {
+      if (!file) throw new Error('File is no longer in the library. Rescan and try again.');
+      stage = 'validate file';
+      const actual = await realpath(file.path);
+      if (!isWithin(file.root, actual) || !isVideo(actual) || !(await stat(actual)).isFile())
+        throw new Error('Media file is unavailable.');
+      stage = 'open default player';
+      const error = await shell.openPath(actual);
+      if (error) throw new Error('Unable to open media in the default player.');
+      log.info('Media opened in default player', { filename: basename(file.path) });
+    } catch (error) {
+      log.warn('Media playback failed', {
+        filename: file && basename(file.path),
+        stage,
+        reason: error instanceof Error ? error.name : 'Unknown error',
+      });
+      throw error;
+    }
   }
 }

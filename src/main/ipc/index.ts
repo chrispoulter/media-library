@@ -25,6 +25,10 @@ export function registerHandlers(deps: {
   handle(channels.settingsSave, (input) => {
     const before = deps.settings.get();
     const after = deps.settings.save(input);
+    const changed = (Object.keys(after) as Array<keyof typeof after>).filter(
+      (key) => before[key] !== after[key],
+    );
+    log.info('Settings saved', { changed });
     if (
       before.moviesDirectory !== after.moviesDirectory ||
       before.tvShowsDirectory !== after.tvShowsDirectory
