@@ -20,7 +20,6 @@ jobs:
           if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+$') { throw 'Expected vX.Y.Z' }
           npm version ($env:GITHUB_REF_NAME.Substring(1)) --no-git-tag-version --allow-same-version
       - run: npm test
-      - run: npm run build
       - run: npm run test:e2e
       - name: Build installers
         env:

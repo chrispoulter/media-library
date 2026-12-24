@@ -29,21 +29,21 @@ The configuration script changes the npm package name, display name, app ID and 
 
 ## Commands
 
-| Command                | Purpose                                                         |
-| ---------------------- | --------------------------------------------------------------- |
-| `npm ci`               | Reproducible installation, including the Electron executable    |
-| `npm run dev`          | Development with renderer HMR                                   |
-| `npm run start`        | Preview built output                                            |
-| `npm run typecheck`    | Check main/preload and renderer types                           |
-| `npm run lint`         | ESLint                                                          |
-| `npm run format`       | Format source                                                   |
-| `npm run format:check` | Check formatting                                                |
-| `npm test`             | Unit and component tests                                        |
-| `npm run build`        | Typecheck and build all three Electron targets                  |
-| `npm run test:e2e`     | Launch the built app; run after build on a desktop-capable host |
-| `npm run build:win`    | Windows NSIS installer                                          |
-| `npm run build:mac`    | macOS installer (run on macOS)                                  |
-| `npm run build:linux`  | Linux AppImage and DEB (run on Linux)                           |
+| Command                | Purpose                                                      |
+| ---------------------- | ------------------------------------------------------------ |
+| `npm ci`               | Reproducible installation, including the Electron executable |
+| `npm run dev`          | Development with renderer HMR                                |
+| `npm run start`        | Preview built output                                         |
+| `npm run typecheck`    | Check main/preload and renderer types                        |
+| `npm run lint`         | ESLint                                                       |
+| `npm run format`       | Format source                                                |
+| `npm run format:check` | Check formatting                                             |
+| `npm test`             | Unit and component tests                                     |
+| `npm run build`        | Typecheck and build all three Electron targets               |
+| `npm run test:e2e`     | Build and run desktop smoke tests on a desktop-capable host  |
+| `npm run build:win`    | Windows NSIS installer                                       |
+| `npm run build:mac`    | macOS installer (run on macOS)                               |
+| `npm run build:linux`  | Linux AppImage and DEB (run on Linux)                        |
 
 ## Architecture
 
