@@ -138,7 +138,9 @@ export function LibraryPage({ mode }: { mode: 'recent' | 'movie' | 'tv' }) {
                   {item.name}
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {item.kind === 'tv' ? `${item.episodes.length} episodes` : (item.year ?? 'Movie')}
+                  {item.kind === 'tv'
+                    ? [item.year, `${item.episodes.length} episodes`].filter(Boolean).join(' · ')
+                    : (item.year ?? 'Movie')}
                 </p>
               </Link>
               {item.kind === 'movie' && (

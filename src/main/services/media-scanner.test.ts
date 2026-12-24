@@ -22,6 +22,41 @@ describe('media scanner', () => {
     );
     expect(parseEpisode('not-an-episode.mkv', 'tv')).toBeUndefined();
   });
+  it('preserves numeric titles and extracts the final year', () => {
+    expect(parseMovie('2001 - A Space Odyssey (1968).mkv')).toEqual({
+      name: '2001 - A Space Odyssey',
+      year: '1968',
+    });
+    expect(parseMovie('Wonder Woman 1984 (2020).mkv')).toEqual({
+      name: 'Wonder Woman 1984',
+      year: '2020',
+    });
+    expect(parseMovie('Blade Runner 2049 (2017).mkv')).toEqual({
+      name: 'Blade Runner 2049',
+      year: '2017',
+    });
+    expect(parseMovie('1984 (1984).mkv')).toEqual({ name: '1984', year: '1984' });
+    expect(parseMovie('2001.mkv')).toEqual({ name: '2001' });
+    expect(parseMovie('Wonder.Woman.1984.2020.1080p.mkv')).toEqual({
+      name: 'Wonder Woman 1984',
+      year: '2020',
+    });
+  });
+  it('parses TV premiere years from filenames or matching show folders', () => {
+    expect(parseEpisode(join('tv', 'The Office (2005) S01E01.mkv'), 'tv')).toMatchObject({
+      show: 'The Office',
+      year: '2005',
+      season: 1,
+      episode: 1,
+    });
+    expect(
+      parseEpisode(join('tv', 'T', 'The Office (2001)', 'Season 1', 'S01E01.mkv'), 'tv'),
+    ).toMatchObject({ show: 'The Office', year: '2001', season: 1, episode: 1 });
+    expect(
+      parseEpisode(join('tv', 'The Office (2005)', 'Season 1', 'The Office - S01E01.mkv'), 'tv'),
+    ).toMatchObject({ show: 'The Office', year: '2005', season: 1, episode: 1 });
+    expect(parseEpisode('24 S01E01.mkv', 'tv')?.show).toBe('24');
+  });
   it('rejects paths outside the selected directory', () => {
     expect(isWithin(join('root', 'media'), join('root', 'media-other', 'file.mkv'))).toBe(false);
     expect(isWithin(join('root', 'media'), join('root', 'media', 'file.mkv'))).toBe(true);
@@ -38,15 +73,23 @@ describe('media scanner', () => {
       await writeFile(join(tvShowsDirectory, 'Show.S02E01.mkv'), '');
       await writeFile(join(tvShowsDirectory, 'Show.S01E02.mp4'), '');
       await writeFile(join(tvShowsDirectory, 'unrecognised.mp4'), '');
+      await writeFile(join(tvShowsDirectory, 'The Office (2001) S01E01.mkv'), '');
+      await writeFile(join(tvShowsDirectory, 'The Office (2005) S01E01.mkv'), '');
       const result = await scanMedia(
         { ...defaultSettings, moviesDirectory, tvShowsDirectory },
         new AbortController().signal,
       );
-      expect(result.items).toHaveLength(2);
-      expect(result.files.size).toBe(3);
+      expect(result.items).toHaveLength(4);
+      expect(result.files.size).toBe(5);
       expect(result.warnings).toHaveLength(1);
-      const show = result.items.find((item) => item.kind === 'tv');
-      expect(show?.episodes.map((episode) => episode.season)).toEqual([1, 2]);
+      const show = result.items.find((item) => item.kind === 'tv' && item.name === 'Show');
+      expect(
+        result.items
+          .filter((item) => item.name === 'The Office')
+          .map((item) => item.year)
+          .sort(),
+      ).toEqual(['2001', '2005']);
+      expect(show?.kind === 'tv' && show.episodes.map((episode) => episode.season)).toEqual([1, 2]);
       const missing = await scanMedia(
         { ...defaultSettings, moviesDirectory: join(root, 'missing') },
         new AbortController().signal,

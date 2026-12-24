@@ -7,28 +7,16 @@ import { credentials } from '../infrastructure/credentials';
 import type { SettingsService } from './settings.service';
 import { isVideo, isWithin, scanMedia, type Playable } from './media-scanner';
 import { log } from '../infrastructure/logger';
+import { selectMetadata, tmdbSearchUrl } from './tmdb';
 
 const metadataSchema = z.object({
   poster: z.string().optional(),
   overview: z.string().optional(),
   year: z.string().optional(),
 });
-const responseSchema = z.object({
-  results: z.array(
-    z.object({
-      poster_path: z.string().nullable().optional(),
-      overview: z.string().optional(),
-      release_date: z.string().optional(),
-      first_air_date: z.string().optional(),
-    }),
-  ),
-});
+// New cache namespace: previous title/year matching could contain incorrect posters.
 const key = (item: MediaItem) =>
-  JSON.stringify([
-    item.kind,
-    item.name.toLowerCase(),
-    item.kind === 'movie' ? item.year : undefined,
-  ]);
+  JSON.stringify(['v2', item.kind, item.name.toLowerCase(), item.year]);
 
 export class LibraryService {
   private readonly secrets = new Store<{ token: string }>({
@@ -124,45 +112,48 @@ export class LibraryService {
         return;
       }
       let completed = 0;
+      let failed = 0;
+      let missingPosters = 0;
       for (const item of missing) {
         signal.throwIfAborted();
         this.update({ metadataStatus: `Downloading metadata (${completed}/${missing.length})…` });
-        const url = new URL(
-          `https://api.themoviedb.org/3/search/${item.kind === 'movie' ? 'movie' : 'tv'}`,
-        );
-        url.searchParams.set('query', item.name);
-        if (item.kind === 'movie' && item.year) url.searchParams.set('year', item.year);
-        const res = await fetch(url, {
-          headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-          signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
-        });
-        if (!res.ok) {
-          this.update({
-            metadataStatus: `TMDB returned HTTP ${res.status}. Check your token or try again later.`,
+        try {
+          const res = await fetch(tmdbSearchUrl(item), {
+            headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+            signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
           });
-          return;
-        }
-        const parsed = responseSchema.safeParse(await res.json());
-        signal.throwIfAborted();
-        const first = parsed.success ? parsed.data.results[0] : undefined;
-        if (first) {
-          const poster =
-            first.poster_path && /^\/[\w.-]+\.(?:jpg|png|webp)$/i.test(first.poster_path)
-              ? 'https://image.tmdb.org/t/p/w342' + first.poster_path
-              : undefined;
-          const year = (first.release_date || first.first_air_date || '').slice(0, 4);
-          entries[key(item)] = {
-            ...(poster ? { poster } : {}),
-            ...(first.overview ? { overview: first.overview } : {}),
-            ...(year ? { year } : {}),
-          };
+          signal.throwIfAborted();
+          if (res.status === 401 || res.status === 403 || res.status === 429) {
+            this.update({
+              metadataStatus: `TMDB returned HTTP ${res.status}. Check your token or try again later.`,
+            });
+            return;
+          }
+          if (!res.ok) throw new Error(`TMDB HTTP ${res.status}`);
+          const metadata = selectMetadata(item, await res.json());
+          signal.throwIfAborted();
+          // Clear a stale match when a successful search no longer finds a suitable result.
+          entries[key(item)] = metadata ?? {};
+          if (!metadata?.poster) missingPosters++;
           this.cache.set('entries', { ...cached, ...entries });
+        } catch {
+          signal.throwIfAborted();
+          failed++;
+          log.warn('TMDB request failed for media title', item.kind, item.name);
         }
         completed++;
         this.update({ items: display() });
         await new Promise((resolve) => setTimeout(resolve, 250));
       }
-      if (!signal.aborted) this.update({ metadataStatus: 'Metadata refresh complete.' });
+      if (!signal.aborted) {
+        const details = [
+          missingPosters > 0 ? `${missingPosters} titles without matching posters` : '',
+          failed > 0 ? `${failed} failed requests` : '',
+        ].filter(Boolean);
+        this.update({
+          metadataStatus: `Metadata refresh complete.${details.length ? ' ' + details.join('; ') + '.' : ''}`,
+        });
+      }
     } catch {
       if (signal.aborted) return;
       log.warn('Library scan or metadata retrieval failed');

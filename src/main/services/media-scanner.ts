@@ -22,12 +22,22 @@ const id = (value: string) => createHash('sha256').update(value).digest('hex').s
 const clean = (value: string) => value.replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim();
 const release =
   /(?:\s|^)(?:2160p|1080p|720p|480p|4k|bluray|brrip|web[- ]?dl|webrip|hdtv|x264|x265|hevc)(?:\s|$).*/i;
+function splitTitle(value: string): { name: string; year?: string } {
+  const cleaned = clean(value)
+    .replace(/\s*[-–—]+\s*$/, '')
+    .trim();
+  const stem = cleaned.replace(release, '').trim();
+  // Prefer the final, explicit release year, rather than numbers in a title.
+  const explicit = /^(.+?)\s*(?:\(((?:18|19|20)\d{2})\)|\[((?:18|19|20)\d{2})\])$/.exec(stem);
+  if (explicit) return { name: explicit[1].trim(), year: explicit[2] ?? explicit[3] };
+  // A bare trailing year is common in dot-separated release filenames.
+  const bare = /^(.+?)\s+((?:18|19|20)\d{2})$/.exec(stem);
+  if (bare && Number(bare[2]) <= new Date().getFullYear() + 1)
+    return { name: bare[1].trim(), year: bare[2] };
+  return { name: stem || cleaned };
+}
 export function parseMovie(file: string) {
-  const stem = clean(basename(file, extname(file)));
-  const match = /^(.*?)\s*[([]?((?:19|20)\d{2})[)\]]?(?:\s|$)/.exec(stem);
-  return match && match[1].trim()
-    ? { name: match[1].trim(), year: match[2] }
-    : { name: stem.replace(release, '').trim() || stem };
+  return splitTitle(basename(file, extname(file)));
 }
 export function parseEpisode(file: string, root: string) {
   const stem = clean(basename(file, extname(file)));
@@ -36,10 +46,19 @@ export function parseEpisode(file: string, root: string) {
   );
   if (!match) return undefined;
   const parts = relative(root, dirname(file)).split(sep).filter(Boolean);
-  const title = match[1].trim() || parts.find((p) => !/^season\s*\d+$/i.test(p));
+  const folder = parts.findLast((p) => !/^(?:season|series|s)\s*\d+$/i.test(p));
+  const title = match[1].trim() || folder;
   if (!title) return undefined;
+  const parsed = splitTitle(title);
+  const folderTitle = folder && splitTitle(folder);
+  const year =
+    parsed.year ??
+    (folderTitle && folderTitle.name.toLowerCase() === parsed.name.toLowerCase()
+      ? folderTitle.year
+      : undefined);
   return {
-    show: clean(title),
+    show: parsed.name,
+    ...(year ? { year } : {}),
     season: Number(match[2] ?? match[4]),
     episode: Number(match[3] ?? match[5]),
     name:
@@ -107,10 +126,17 @@ export async function scanMedia(settings: Settings, signal: AbortSignal) {
                 unrecognised++;
                 continue;
               }
-              const key = parsed.show.toLowerCase();
+              const key = JSON.stringify([parsed.show.toLowerCase(), parsed.year]);
               let show = shows.get(key);
               if (!show) {
-                show = { id: id('show:' + key), kind, name: parsed.show, addedAt, episodes: [] };
+                show = {
+                  id: id('show:' + key),
+                  kind,
+                  name: parsed.show,
+                  year: parsed.year,
+                  addedAt,
+                  episodes: [],
+                };
                 shows.set(key, show);
               }
               const episode: Episode = {
