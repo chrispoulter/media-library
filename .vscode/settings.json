@@ -1,9 +1,9 @@
 {
-  "files.exclude": {
-    "**/node_modules": true
-  },
-  "files.associations": {
-    "*.css": "tailwindcss"
-  },
-  "editor.defaultFormatter": "esbenp.prettier-vscode"
+    "files.exclude": {
+        "**/node_modules": true
+    },
+    "files.associations": {
+        "*.css": "tailwindcss"
+    },
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
 }

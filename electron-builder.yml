@@ -1,28 +1,28 @@
 appId: com.chrispoulter.medialibrary
 productName: Media Library
 directories:
-  output: dist
-  buildResources: build
+    output: dist
+    buildResources: build
 files:
-  - out/**/*
-  - package.json
-  - resources/icon.png
+    - out/**/*
+    - package.json
+    - resources/icon.png
 asar: true
 win:
-  icon: build/icon.ico
-  target: nsis
-  artifactName: ${name}-${version}-${arch}-setup.${ext}
+    icon: build/icon.ico
+    target: nsis
+    artifactName: ${name}-${version}-${arch}-setup.${ext}
 nsis:
-  oneClick: false
-  perMachine: false
-  allowToChangeInstallationDirectory: true
+    oneClick: false
+    perMachine: false
+    allowToChangeInstallationDirectory: true
 mac:
-  icon: build/icon.icns
-  target: dmg
-  category: public.app-category.productivity
+    icon: build/icon.icns
+    target: dmg
+    category: public.app-category.productivity
 linux:
-  icon: build/icon.png
-  target: [AppImage, deb]
-  category: Utility
+    icon: build/icon.png
+    target: [AppImage, deb]
+    category: Utility
 publish:
-  provider: github
+    provider: github

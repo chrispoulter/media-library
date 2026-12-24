@@ -14,105 +14,123 @@ import { TmdbMetadataProvider } from './services/metadata/tmdb-metadata-provider
 import { MetadataStore } from './services/metadata/metadata-store';
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: posterScheme, privileges: { standard: true, secure: true } },
+    { scheme: posterScheme, privileges: { standard: true, secure: true } },
 ]);
 
 app.setName(appConfig.name);
 
-const testData = !app.isPackaged ? process.env.MEDIA_LIBRARY_TEST_USER_DATA : undefined;
+const testData = !app.isPackaged
+    ? process.env.MEDIA_LIBRARY_TEST_USER_DATA
+    : undefined;
 
 if (!app.isPackaged) {
-  const devData = testData ?? join(app.getPath('appData'), appConfig.dataName + '-dev');
+    const devData =
+        testData ?? join(app.getPath('appData'), appConfig.dataName + '-dev');
 
-  mkdirSync(devData, { recursive: true });
-  app.setPath('userData', devData);
-  app.setPath('logs', join(app.getPath('userData'), 'logs'));
+    mkdirSync(devData, { recursive: true });
+    app.setPath('userData', devData);
+    app.setPath('logs', join(app.getPath('userData'), 'logs'));
 }
 
 const lock = app.requestSingleInstanceLock();
 
 if (!lock) {
-  app.quit();
+    app.quit();
 } else {
-  let window: BrowserWindow | undefined;
+    let window: BrowserWindow | undefined;
 
-  const rendererFile = join(import.meta.dirname, '../renderer/index.html');
+    const rendererFile = join(import.meta.dirname, '../renderer/index.html');
 
-  const devUrl = !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined;
+    const devUrl = !app.isPackaged
+        ? process.env.ELECTRON_RENDERER_URL
+        : undefined;
 
-  app.on('second-instance', () => {
-    if (!window) {
-      return;
-    }
-
-    if (window.isMinimized()) {
-      window.restore();
-    }
-
-    window.focus();
-  });
-  app
-    .whenReady()
-    .then(() => {
-      initLogger();
-      app.setAppUserModelId(appConfig.id);
-
-      const settings = new SettingsService();
-
-      const updates = new UpdateService();
-
-      const provider = new TmdbMetadataProvider();
-      const userData = app.getPath('userData');
-      const metadataStore = new MetadataStore(userData, provider.info.id);
-      const posters = new PosterCache(join(userData, 'posters'), provider);
-
-      protocol.handle(posterScheme, (request) =>
-        request.method === 'GET' ? posters.serve(request.url) : new Response(null, { status: 405 }),
-      );
-
-      const library = new LibraryService(settings, provider, metadataStore, posters, (snapshot) => {
-        if (window && !window.isDestroyed()) {
-          window.webContents.send(channels.libraryChanged, snapshot);
-        }
-      });
-
-      registerHandlers({
-        settings,
-        library,
-        updates,
-        getContents: () => window?.webContents,
-        rendererFile,
-        devUrl,
-      });
-
-      const open = () => {
-        window = createWindow(rendererFile, devUrl);
-        window.on('closed', () => {
-          window = undefined;
-        });
-      };
-
-      open();
-      void library.refresh();
-
-      if (app.isPackaged) {
-        setTimeout(() => void updates.check(), 5000);
-      }
-
-      app.on('activate', () => {
+    app.on('second-instance', () => {
         if (!window) {
-          open();
+            return;
         }
-      });
-      app.on('before-quit', () => log.info('Application shutting down'));
-    })
-    .catch((error: unknown) => {
-      log.error('Startup failed', error);
-      app.exit(1);
+
+        if (window.isMinimized()) {
+            window.restore();
+        }
+
+        window.focus();
     });
-  app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
-      app.quit();
-    }
-  });
+    app.whenReady()
+        .then(() => {
+            initLogger();
+            app.setAppUserModelId(appConfig.id);
+
+            const settings = new SettingsService();
+
+            const updates = new UpdateService();
+
+            const provider = new TmdbMetadataProvider();
+            const userData = app.getPath('userData');
+            const metadataStore = new MetadataStore(userData, provider.info.id);
+            const posters = new PosterCache(
+                join(userData, 'posters'),
+                provider
+            );
+
+            protocol.handle(posterScheme, (request) =>
+                request.method === 'GET'
+                    ? posters.serve(request.url)
+                    : new Response(null, { status: 405 })
+            );
+
+            const library = new LibraryService(
+                settings,
+                provider,
+                metadataStore,
+                posters,
+                (snapshot) => {
+                    if (window && !window.isDestroyed()) {
+                        window.webContents.send(
+                            channels.libraryChanged,
+                            snapshot
+                        );
+                    }
+                }
+            );
+
+            registerHandlers({
+                settings,
+                library,
+                updates,
+                getContents: () => window?.webContents,
+                rendererFile,
+                devUrl,
+            });
+
+            const open = () => {
+                window = createWindow(rendererFile, devUrl);
+                window.on('closed', () => {
+                    window = undefined;
+                });
+            };
+
+            open();
+            void library.refresh();
+
+            if (app.isPackaged) {
+                setTimeout(() => void updates.check(), 5000);
+            }
+
+            app.on('activate', () => {
+                if (!window) {
+                    open();
+                }
+            });
+            app.on('before-quit', () => log.info('Application shutting down'));
+        })
+        .catch((error: unknown) => {
+            log.error('Startup failed', error);
+            app.exit(1);
+        });
+    app.on('window-all-closed', () => {
+        if (process.platform !== 'darwin') {
+            app.quit();
+        }
+    });
 }

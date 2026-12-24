@@ -1,37 +1,42 @@
 import Store from 'electron-store';
 import {
-  defaultSettings,
-  settingsSchema,
-  storedSettingsSchema,
-  type Settings,
+    defaultSettings,
+    settingsSchema,
+    storedSettingsSchema,
+    type Settings,
 } from '../../shared/settings';
 import { log } from '../infrastructure/logger';
 
 export class SettingsService {
-  private readonly store = new Store<Settings>({ name: 'settings', defaults: defaultSettings });
+    private readonly store = new Store<Settings>({
+        name: 'settings',
+        defaults: defaultSettings,
+    });
 
-  get(): Settings {
-    const stored = this.store.store;
-    const result = storedSettingsSchema.safeParse(stored);
+    get(): Settings {
+        const stored = this.store.store;
+        const result = storedSettingsSchema.safeParse(stored);
 
-    if (result.success) {
-      if (Object.keys(stored).length !== Object.keys(result.data).length) {
-        this.store.store = result.data;
-      }
+        if (result.success) {
+            if (
+                Object.keys(stored).length !== Object.keys(result.data).length
+            ) {
+                this.store.store = result.data;
+            }
 
-      return result.data;
+            return result.data;
+        }
+
+        log.warn('Stored settings are invalid; using defaults.');
+
+        return { ...defaultSettings };
     }
 
-    log.warn('Stored settings are invalid; using defaults.');
+    save(value: unknown): Settings {
+        const settings = settingsSchema.parse(value);
 
-    return { ...defaultSettings };
-  }
+        this.store.store = settings;
 
-  save(value: unknown): Settings {
-    const settings = settingsSchema.parse(value);
-
-    this.store.store = settings;
-
-    return settings;
-  }
+        return settings;
+    }
 }

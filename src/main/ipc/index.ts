@@ -9,88 +9,95 @@ import { log, openLogs } from '../infrastructure/logger';
 import { assertTrustedSender } from '../app/security';
 
 export function registerHandlers(deps: {
-  settings: SettingsService;
-  library: LibraryService;
-  updates: UpdateService;
-  getContents: () => WebContents | undefined;
-  rendererFile: string;
-  devUrl?: string;
+    settings: SettingsService;
+    library: LibraryService;
+    updates: UpdateService;
+    getContents: () => WebContents | undefined;
+    rendererFile: string;
+    devUrl?: string;
 }) {
-  const handle = (channel: string, handler: (input: unknown) => unknown) => {
-    ipcMain.handle(channel, async (event, input: unknown) => {
-      assertTrustedSender(event, deps.getContents(), deps.rendererFile, deps.devUrl);
+    const handle = (channel: string, handler: (input: unknown) => unknown) => {
+        ipcMain.handle(channel, async (event, input: unknown) => {
+            assertTrustedSender(
+                event,
+                deps.getContents(),
+                deps.rendererFile,
+                deps.devUrl
+            );
 
-      return handler(input);
+            return handler(input);
+        });
+    };
+
+    handle(channels.settingsGet, () => deps.settings.get());
+
+    handle(channels.settingsSave, (input) => {
+        const before = deps.settings.get();
+
+        const after = deps.settings.save(input);
+
+        const changed = (
+            Object.keys(after) as Array<keyof typeof after>
+        ).filter((key) => before[key] !== after[key]);
+
+        log.info('Settings saved', { changed });
+
+        if (
+            before.moviesDirectory !== after.moviesDirectory ||
+            before.tvShowsDirectory !== after.tvShowsDirectory
+        ) {
+            void deps.library.refresh();
+        }
+
+        return after;
     });
-  };
 
-  handle(channels.settingsGet, () => deps.settings.get());
+    handle(channels.libraryGet, () => deps.library.get());
 
-  handle(channels.settingsSave, (input) => {
-    const before = deps.settings.get();
+    handle(channels.libraryRefresh, (input) => {
+        void deps.library.refresh(z.boolean().parse(input));
+    });
 
-    const after = deps.settings.save(input);
-
-    const changed = (Object.keys(after) as Array<keyof typeof after>).filter(
-      (key) => before[key] !== after[key],
+    handle(channels.libraryPlay, (input) =>
+        deps.library.play(
+            z
+                .string()
+                .regex(/^[a-f0-9]{32}$/)
+                .parse(input)
+        )
     );
 
-    log.info('Settings saved', { changed });
+    handle(channels.selectDirectory, async () => {
+        const result = await dialog.showOpenDialog({
+            properties: ['openDirectory'],
+        });
 
-    if (
-      before.moviesDirectory !== after.moviesDirectory ||
-      before.tvShowsDirectory !== after.tvShowsDirectory
-    ) {
-      void deps.library.refresh();
-    }
+        return result.canceled ? undefined : result.filePaths[0];
+    });
 
-    return after;
-  });
+    handle(channels.metadataProvider, () => deps.library.getProviderInfo());
 
-  handle(channels.libraryGet, () => deps.library.get());
+    handle(channels.tokenGet, () => deps.library.hasToken());
 
-  handle(channels.libraryRefresh, (input) => {
-    void deps.library.refresh(z.boolean().parse(input));
-  });
+    handle(channels.tokenSet, (input) =>
+        deps.library.setToken(z.string().trim().max(4096).parse(input))
+    );
 
-  handle(channels.libraryPlay, (input) =>
-    deps.library.play(
-      z
-        .string()
-        .regex(/^[a-f0-9]{32}$/)
-        .parse(input),
-    ),
-  );
+    handle(channels.appInfo, () => ({
+        name: app.getName(),
+        version: app.getVersion(),
+        platform: process.platform,
+        development: !app.isPackaged,
+    }));
 
-  handle(channels.selectDirectory, async () => {
-    const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });
+    handle(channels.openLogs, () => openLogs());
 
-    return result.canceled ? undefined : result.filePaths[0];
-  });
+    handle(channels.reportError, (input) => {
+        log.error('Renderer error:', z.string().max(2000).parse(input));
+    });
 
-  handle(channels.metadataProvider, () => deps.library.getProviderInfo());
-
-  handle(channels.tokenGet, () => deps.library.hasToken());
-
-  handle(channels.tokenSet, (input) =>
-    deps.library.setToken(z.string().trim().max(4096).parse(input)),
-  );
-
-  handle(channels.appInfo, () => ({
-    name: app.getName(),
-    version: app.getVersion(),
-    platform: process.platform,
-    development: !app.isPackaged,
-  }));
-
-  handle(channels.openLogs, () => openLogs());
-
-  handle(channels.reportError, (input) => {
-    log.error('Renderer error:', z.string().max(2000).parse(input));
-  });
-
-  handle(channels.updatesGet, () => deps.updates.get());
-  handle(channels.updatesCheck, () => deps.updates.check());
-  handle(channels.updatesDownload, () => deps.updates.download());
-  handle(channels.updatesInstall, () => deps.updates.install());
+    handle(channels.updatesGet, () => deps.updates.get());
+    handle(channels.updatesCheck, () => deps.updates.check());
+    handle(channels.updatesDownload, () => deps.updates.download());
+    handle(channels.updatesInstall, () => deps.updates.install());
 }

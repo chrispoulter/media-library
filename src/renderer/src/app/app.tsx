@@ -8,27 +8,36 @@ import { SettingsPage } from '../features/settings/settings-page';
 import { AboutPage } from '../features/about/about-page';
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 });
 
 export function App() {
-  return (
-    <QueryClientProvider client={queryClient}>
-      <AppTheme />
-      <LibrarySync />
-      <HashRouter>
-        <Routes>
-          <Route element={<AppLayout />}>
-            <Route index element={<LibraryPage key="recent" mode="recent" />} />
-            <Route path="movies" element={<LibraryPage key="movie" mode="movie" />} />
-            <Route path="tv" element={<LibraryPage key="tv" mode="tv" />} />
-            <Route path="title/:id" element={<TitlePage />} />
-            <Route path="settings" element={<SettingsPage />} />
-            <Route path="about" element={<AboutPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      </HashRouter>
-    </QueryClientProvider>
-  );
+    return (
+        <QueryClientProvider client={queryClient}>
+            <AppTheme />
+            <LibrarySync />
+            <HashRouter>
+                <Routes>
+                    <Route element={<AppLayout />}>
+                        <Route
+                            index
+                            element={<LibraryPage key="recent" mode="recent" />}
+                        />
+                        <Route
+                            path="movies"
+                            element={<LibraryPage key="movie" mode="movie" />}
+                        />
+                        <Route
+                            path="tv"
+                            element={<LibraryPage key="tv" mode="tv" />}
+                        />
+                        <Route path="title/:id" element={<TitlePage />} />
+                        <Route path="settings" element={<SettingsPage />} />
+                        <Route path="about" element={<AboutPage />} />
+                        <Route path="*" element={<Navigate to="/" replace />} />
+                    </Route>
+                </Routes>
+            </HashRouter>
+        </QueryClientProvider>
+    );
 }

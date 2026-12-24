@@ -8,7 +8,7 @@ A desktop application for organizing and browsing your personal collection of mo
 - **TV Shows** — Browse your TV collection with seasons and episode listings.
 - **Recently Added** — View up to 100 of the most recently modified items across both libraries.
 - **Media Details** — View movie and episode file paths and open files in your default media player.
-- **Metadata** — Automatically retrieve movie and TV show information and posters from TMDB, with local caching and manual refresh.
+- **Metadata** — Automatically retrieve movie and TV show information and posters, with local caching and manual refresh.
 - **Settings** — Configure media directories, theme preference and metadata provider credentials.
 - **Light / Dark / System theme** — Follow the system preference or select a theme manually.
 - **Persistent window state** — Restore window size, position and maximized state across restarts.
@@ -102,18 +102,6 @@ The app recursively scans the directories configured in Settings. No database or
 
 Symbolic links are skipped. Media files are opened with the operating system's default player.
 
-## Metadata & Posters
-
-To enable metadata retrieval, enter your TMDB **API Read Access Token** (the Bearer token, not the short v3 API key) in Settings. A token is not required to browse or play local media.
-
-Metadata matching uses titles and release or premiere years where available. Including the year in a filename helps distinguish remakes and similarly named titles. Ambiguous filenames can still result in incorrect matches.
-
-Metadata and posters are cached locally for offline browsing. You can fetch missing metadata or refresh all metadata from Settings. Existing posters are reused when their URLs have not changed; missing downloads are retried on subsequent scans. Cached posters are retained until manually cleared.
-
-The metadata provider is replaceable through the `MetadataProvider` interface in `src/main/services/metadata`. Provider selection is configured in `src/main/index.ts`.
-
-This product uses the TMDB API but is not endorsed or certified by TMDB.
-
 ## Sample Media Library
 
 Generate a reusable sample library for manual testing:
@@ -157,8 +145,8 @@ On Windows, application data is stored in:
 | `settings.json`          | Media directories and preferences           |
 | `window-state.json`      | Window position, size and maximized state   |
 | `media-credentials.json` | Provider credentials encrypted by the OS    |
-| `metadata/tmdb.json`     | Cached TMDB metadata                        |
-| `posters/tmdb/`          | Downloaded poster images                    |
+| `metadata/`              | Cached metadata                             |
+| `posters/`               | Downloaded poster images                    |
 | `logs/main.log`          | Application, scanning and metadata activity |
 
 Logs rotate at approximately 5 MB, retaining one previous file (`main.old.log`). Logs may contain media titles and poster filenames, but not provider credentials. Review them before sharing.
