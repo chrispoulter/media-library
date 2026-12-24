@@ -1,0 +1,2 @@
+# Keep source files LF on every development and CI platform.
+* text=auto eol=lf
