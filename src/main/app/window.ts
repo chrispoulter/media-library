@@ -11,6 +11,7 @@ export function createWindow(rendererFile: string, devUrl?: string) {
     minWidth: 640,
     minHeight: 480,
     show: false,
+    icon: join(app.getAppPath(), 'resources/icon.png'),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       nodeIntegration: false,

@@ -36,7 +36,7 @@ npm run format
 npm run dev
 ```
 
-The configuration script changes the npm package name, display name, app ID and development user-data directory. It updates the lockfile. Replace the placeholder product artwork in the build/resources folders and review the license. If you change an existing published app's identifier, installed copies may no longer update or find their settings.
+The configuration script changes the npm package name, display name, app ID and development user-data directory. It updates the lockfile. Replace the Media Library product artwork in the build/resources folders and review the license. If you change an existing published app's identifier, installed copies may no longer update or find their settings.
 
 ## Commands
 

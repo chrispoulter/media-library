@@ -1,3 +1,4 @@
+import appIcon from '../../../../resources/icon.png';
 import { appConfig } from '../../../shared/app-config';
 import { NavLink, Outlet } from 'react-router-dom';
 import { Film, Clock, Tv, Settings, Info } from 'lucide-react';
@@ -14,7 +15,7 @@ export function AppLayout() {
     <div className="flex h-full overflow-hidden">
       <aside className="flex w-52 shrink-0 flex-col border-r border-border bg-card p-4">
         <div className="mb-8 flex items-center gap-2 px-2 pt-3">
-          <Film className="size-5 text-primary" />
+          <img src={appIcon} alt="" className="size-7 shrink-0 object-contain" />
           <span className="text-sm font-semibold">{appConfig.name}</span>
         </div>
         <nav aria-label="Main navigation" className="space-y-1">

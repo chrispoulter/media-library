@@ -6,8 +6,10 @@ directories:
 files:
   - out/**/*
   - package.json
+  - resources/icon.png
 asar: true
 win:
+  icon: build/icon.ico
   target: nsis
   artifactName: ${name}-${version}-${arch}-setup.${ext}
 nsis:
@@ -15,9 +17,11 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: true
 mac:
+  icon: build/icon.icns
   target: dmg
   category: public.app-category.productivity
 linux:
+  icon: build/icon.png
   target: [AppImage, deb]
   category: Utility
 publish:
