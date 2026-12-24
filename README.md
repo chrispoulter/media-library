@@ -188,7 +188,7 @@ The release workflow runs automatically when a version tag is pushed. It builds 
 | -------- | ----------------------------------- | -------------- |
 | Windows  | x64, ARM64                          | NSIS installer |
 | macOS    | Universal (Intel and Apple Silicon) | DMG, ZIP       |
-| Linux    | x64, ARM64                          | AppImage, DEB  |
+| Linux    | x64                                 | AppImage, DEB  |
 
 Unit and end-to-end tests run in CI, not during release packaging. Confirm CI has passed for the commit you intend to tag.
 
