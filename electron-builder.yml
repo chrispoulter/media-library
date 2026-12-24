@@ -1,4 +1,4 @@
-appId: com.chrispoulter.medialibrary.starter
+appId: com.chrispoulter.medialibrary
 productName: Media Library
 directories:
   output: dist

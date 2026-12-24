@@ -1,4 +1,4 @@
-# Media Library — Electron React Starter
+# Media Library
 
 A Windows-first media library built on the reusable Electron React starter. The renderer is a React SPA; the Electron main process is the local backend. No HTTP server or database is required.
 

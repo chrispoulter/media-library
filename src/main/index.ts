@@ -12,7 +12,6 @@ import { registerHandlers } from './ipc';
 
 app.setName(appConfig.name);
 
-// Set the paths before constructing stores, the logger or acquiring the single-instance lock.
 const testData = !app.isPackaged ? process.env.STARTER_TEST_USER_DATA : undefined;
 
 if (!app.isPackaged) {
