@@ -90,7 +90,7 @@ npm run build:mac
 npm run build:linux
 ```
 
-Build output is written to `dist/`. Build on the operating system you are targeting. CI checks each branch on Ubuntu; the release workflow builds and tests on Windows, macOS and Linux.
+Build output is written to `dist/`. Build on the operating system you are targeting. CI checks and tests each branch on Ubuntu; the release workflow builds and packages on Windows, macOS and Linux.
 
 ## How Media Scanning Works
 
@@ -182,7 +182,7 @@ The main process handles filesystem access and network requests. The renderer ru
 
 ## Releases
 
-The release workflow runs automatically when a version tag is pushed. It builds and tests the following packages on native runners, then publishes all assets and electron-updater metadata in one GitHub Release:
+The release workflow runs automatically when a version tag is pushed. It builds the following packages on native runners, then publishes all assets and electron-updater metadata in one GitHub Release:
 
 | Platform | Architectures                       | Packages       |
 | -------- | ----------------------------------- | -------------- |
@@ -190,7 +190,7 @@ The release workflow runs automatically when a version tag is pushed. It builds 
 | macOS    | Universal (Intel and Apple Silicon) | DMG, ZIP       |
 | Linux    | x64, ARM64                          | AppImage, DEB  |
 
-The desktop tests run on the native runner architecture (Windows x64, macOS ARM64 and both Linux architectures).
+Unit and end-to-end tests run in CI, not during release packaging. Confirm CI has passed for the commit you intend to tag.
 
 ```bash
 git tag v1.0.0
