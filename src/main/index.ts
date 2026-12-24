@@ -56,6 +56,7 @@ if (!lock) {
 
         window.focus();
     });
+
     app.whenReady()
         .then(() => {
             initLogger();
@@ -132,6 +133,7 @@ if (!lock) {
             log.error('Startup failed', error);
             app.exit(1);
         });
+
     app.on('window-all-closed', () => {
         if (process.platform !== 'darwin') {
             app.quit();
