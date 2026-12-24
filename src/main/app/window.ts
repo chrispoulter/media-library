@@ -11,6 +11,7 @@ export function createWindow(rendererFile: string, devUrl?: string) {
     minWidth: 640,
     minHeight: 480,
     show: false,
+    autoHideMenuBar: process.platform !== 'darwin',
     icon: join(app.getAppPath(), 'resources/icon.png'),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
@@ -59,6 +60,8 @@ export function createWindow(rendererFile: string, devUrl?: string) {
       { role: 'windowMenu' },
     ]),
   );
+  // Keep the native menu and accelerators; Alt reveals it on Windows and Linux.
+  if (process.platform !== 'darwin') window.setMenuBarVisibility(false);
   if (devUrl) void window.loadURL(devUrl);
   else void window.loadFile(rendererFile);
   return window;
