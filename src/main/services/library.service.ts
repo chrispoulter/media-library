@@ -57,8 +57,8 @@ export class LibraryService {
   hasToken() {
     return Boolean(this.secrets.get('token'));
   }
-  setToken(token: string) {
-    this.secrets.set('token', token ? credentials.encrypt(token) : '');
+  async setToken(token: string) {
+    this.secrets.set('token', token ? await credentials.encrypt(token) : '');
     void this.refresh();
     return this.hasToken();
   }
@@ -93,9 +93,25 @@ export class LibraryService {
         return;
       }
       let token: string;
+      const encryptedToken = this.secrets.get('token');
       try {
-        token = credentials.decrypt(this.secrets.get('token'));
+        const { result, shouldReEncrypt } = await credentials.decrypt(encryptedToken);
+        signal.throwIfAborted();
+        token = result;
+        if (shouldReEncrypt) {
+          try {
+            const updated = await credentials.encrypt(token);
+            // Do not replace credentials changed or removed during asynchronous work.
+            if (!signal.aborted && this.secrets.get('token') === encryptedToken) {
+              this.secrets.set('token', updated);
+            }
+          } catch {
+            log.warn('Unable to refresh encrypted TMDB credentials.');
+          }
+        }
+        signal.throwIfAborted();
       } catch {
+        if (signal.aborted) return;
         this.update({
           metadataStatus:
             'Unable to access saved TMDB credentials. Re-enter the token in Settings.',

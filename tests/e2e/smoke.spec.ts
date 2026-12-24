@@ -30,6 +30,17 @@ test('scans media, browses episodes, and restores settings after restart', async
       await window.dispose();
     }
     await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    if (process.platform === 'win32') {
+      // With no media folders configured, saving and reading a test credential avoids TMDB calls.
+      await page.getByLabel('TMDB read access token').fill('test-token-not-a-real-credential');
+      await page.getByRole('button', { name: 'Save token', exact: true }).click();
+      await expect(page.getByText('TMDB token saved', { exact: true })).toBeVisible();
+      await page.getByRole('link', { name: 'Recently added', exact: true }).click();
+      await expect(page.getByText('Metadata up to date.', { exact: true })).toBeVisible();
+      await page.getByRole('link', { name: 'Settings', exact: true }).click();
+      await page.getByRole('button', { name: 'Remove token', exact: true }).click();
+      await expect(page.getByText('TMDB token removed', { exact: true })).toBeVisible();
+    }
     await page.getByLabel('Theme').selectOption('dark');
     await page.getByLabel('Movies folder').fill(movies);
     await page.getByLabel('TV shows folder').fill(tv);
