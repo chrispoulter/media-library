@@ -1,0 +1,67 @@
+import { app, BrowserWindow } from 'electron';
+import { join } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { appConfig } from '../shared/app-config';
+import { initLogger, log } from './infrastructure/logger';
+import { SettingsService } from './services/settings.service';
+import { UpdateService } from './services/update.service';
+import { createWindow } from './app/window';
+import { registerHandlers } from './ipc';
+
+app.setName(appConfig.name);
+
+// Set the paths before constructing stores, the logger or acquiring the single-instance lock.
+const testData = !app.isPackaged ? process.env.STARTER_TEST_USER_DATA : undefined;
+if (!app.isPackaged) {
+  const devData = testData ?? join(app.getPath('appData'), appConfig.dataName + '-dev');
+  mkdirSync(devData, { recursive: true });
+  app.setPath('userData', devData);
+  app.setPath('logs', join(app.getPath('userData'), 'logs'));
+}
+
+const lock = app.requestSingleInstanceLock();
+if (!lock) app.quit();
+else {
+  let window: BrowserWindow | undefined;
+  const rendererFile = join(import.meta.dirname, '../renderer/index.html');
+  const devUrl = !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined;
+  app.on('second-instance', () => {
+    if (!window) return;
+    if (window.isMinimized()) window.restore();
+    window.focus();
+  });
+  app
+    .whenReady()
+    .then(() => {
+      initLogger();
+      app.setAppUserModelId(appConfig.id);
+      const settings = new SettingsService();
+      const updates = new UpdateService();
+      registerHandlers({
+        settings,
+        updates,
+        getContents: () => window?.webContents,
+        rendererFile,
+        devUrl,
+      });
+      const open = () => {
+        window = createWindow(rendererFile, devUrl);
+        window.on('closed', () => {
+          window = undefined;
+        });
+      };
+      open();
+      if (app.isPackaged) setTimeout(() => void updates.check(), 5000);
+      app.on('activate', () => {
+        if (!window) open();
+      });
+      app.on('before-quit', () => log.info('Application shutting down'));
+    })
+    .catch((error: unknown) => {
+      log.error('Startup failed', error);
+      app.exit(1);
+    });
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+}

@@ -1,0 +1,21 @@
+import log from 'electron-log/main';
+import { app, shell } from 'electron';
+import { join } from 'node:path';
+import { mkdir } from 'node:fs/promises';
+
+export function initLogger() {
+  log.transports.file.resolvePathFn = () => join(app.getPath('logs'), 'main.log');
+  log.transports.file.maxSize = 5 * 1024 * 1024;
+  log.transports.file.level = 'info';
+  log.transports.console.level = 'debug';
+  log.errorHandler.startCatching({ showDialog: false });
+  log.info('Application started', app.getVersion());
+}
+
+export async function openLogs() {
+  const folder = app.getPath('logs');
+  await mkdir(folder, { recursive: true });
+  const error = await shell.openPath(folder);
+  if (error) throw new Error(error);
+}
+export { log };
