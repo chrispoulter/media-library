@@ -1,14 +1,24 @@
 import Store from 'electron-store';
-import { defaultSettings, settingsSchema, type Settings } from '../../shared/settings';
+import {
+  defaultSettings,
+  settingsSchema,
+  storedSettingsSchema,
+  type Settings,
+} from '../../shared/settings';
 import { log } from '../infrastructure/logger';
 
 export class SettingsService {
   private readonly store = new Store<Settings>({ name: 'settings', defaults: defaultSettings });
 
   get(): Settings {
-    const result = settingsSchema.safeParse(this.store.store);
+    const stored = this.store.store;
+    const result = storedSettingsSchema.safeParse(stored);
 
     if (result.success) {
+      if (Object.keys(stored).length !== Object.keys(result.data).length) {
+        this.store.store = result.data;
+      }
+
       return result.data;
     }
 
