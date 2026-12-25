@@ -40,7 +40,7 @@ A desktop application for organizing and browsing your personal collection of mo
 
 ## Project Setup
 
-Use Node.js 26, matching the GitHub Actions workflows.
+Use the Node.js version specified in `.nvmrc` (currently 26). CI and release workflows read the same file, and `package.json` declares the supported major version.
 
 ### Install
 
