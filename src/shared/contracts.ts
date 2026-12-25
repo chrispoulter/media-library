@@ -25,7 +25,6 @@ export const channels = {
 export interface MetadataProviderInfo {
     id: string;
     name: string;
-    attribution?: string;
     credential?: {
         label: string;
         description: string;

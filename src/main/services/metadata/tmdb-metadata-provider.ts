@@ -107,8 +107,6 @@ export class TmdbMetadataProvider implements MetadataProvider {
     readonly info: MetadataProviderInfo = {
         id: 'tmdb',
         name: 'TMDB',
-        attribution:
-            'Movie and TV metadata from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.',
         credential: {
             label: 'TMDB read access token',
             description:
