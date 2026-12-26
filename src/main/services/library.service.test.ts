@@ -3,6 +3,7 @@ import type { LibraryChange, MediaItem, Metadata } from '../../shared/library';
 import { defaultSettings } from '../../shared/settings';
 import { scanMedia } from './media-scanner';
 import { LibraryService } from './library.service';
+import { MetadataService } from './metadata/metadata.service';
 import {
     MetadataRequestError,
     type MetadataProvider,
@@ -42,7 +43,7 @@ function setup(items: MediaItem[]) {
         saveEntries: vi.fn((next: Record<string, Metadata>) => {
             entries = structuredClone(next);
         }),
-        hasToken: () => true,
+        hasToken: vi.fn(() => true),
         getToken: async () => 'test-token',
         setToken: vi.fn(async () => undefined),
     };
@@ -63,9 +64,7 @@ function setup(items: MediaItem[]) {
     const service = () =>
         new LibraryService(
             { get: () => defaultSettings },
-            provider,
-            store,
-            posters,
+            new MetadataService(provider, store, posters),
             publish
         );
 
@@ -190,6 +189,73 @@ describe('library metadata refresh', () => {
         await service().refresh();
         expect(provider.search).toHaveBeenCalledTimes(500);
         expect(store.saveEntries).toHaveBeenCalledTimes(20);
+    });
+
+    it('retries cached poster downloads without credentials or another search', async () => {
+        const { service, provider, posters, store } = setup([movie('Known')]);
+        const url = 'https://image.tmdb.org/t/p/w342/example.png';
+        provider.search.mockResolvedValue({ poster: url });
+        posters.download.mockRejectedValueOnce(new Error('Offline'));
+
+        const library = service();
+        await library.refresh();
+        store.hasToken.mockReturnValue(false);
+        await library.refresh();
+
+        expect(provider.search).toHaveBeenCalledOnce();
+        expect(posters.download).toHaveBeenCalledTimes(2);
+        expect(library.get().items[0].poster).toBe(
+            'media-poster://cache/tmdb/example.png'
+        );
+    });
+
+    it('retains metadata if a batch write fails and retries at the end of the refresh', async () => {
+        const { service, provider, store } = setup(
+            Array.from({ length: 27 }, (_, index) => movie(`Movie ${index}`))
+        );
+        provider.search.mockResolvedValue({ overview: 'Description' });
+        store.saveEntries.mockImplementationOnce(() => {
+            throw new Error('Disk temporarily unavailable');
+        });
+
+        const library = service();
+        await library.refresh();
+
+        expect(store.saveEntries).toHaveBeenCalledTimes(2);
+        expect(Object.keys(store.getEntries())).toHaveLength(27);
+
+        await library.refresh();
+        expect(provider.search).toHaveBeenCalledTimes(27);
+    });
+
+    it('ignores late metadata from a cancelled refresh', async () => {
+        const { service, provider, store } = setup([movie('Same')]);
+        let finishOldSearch!: (metadata: Metadata) => void;
+        let searchStarted!: () => void;
+        const waiting = new Promise<void>((resolve) => {
+            searchStarted = resolve;
+        });
+
+        provider.search.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    finishOldSearch = resolve;
+                    searchStarted();
+                })
+        );
+        provider.search.mockResolvedValueOnce({ overview: 'New description' });
+
+        const library = service();
+        const oldRefresh = library.refresh();
+        await waiting;
+        await library.refresh();
+        finishOldSearch({ overview: 'Late old description' });
+        await oldRefresh;
+
+        expect(library.get().items[0].overview).toBe('New description');
+        expect(Object.values(store.getEntries())).toEqual([
+            { overview: 'New description' },
+        ]);
     });
 
     it('only searches once for duplicate titles and updates all copies', async () => {
