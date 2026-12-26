@@ -1,7 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import sharp from 'sharp';
-import pngToIco from 'png-to-ico';
 import png2icons from 'png2icons';
 
 const root = join(import.meta.dirname, '..');
@@ -9,24 +8,22 @@ const source = process.argv[2]
     ? resolve(process.argv[2])
     : join(root, 'resources', 'icon.svg');
 
-const render = (size) =>
-    sharp(source)
-        .resize(size, size, {
-            fit: 'contain',
-            background: { r: 0, g: 0, b: 0, alpha: 0 },
-        })
-        .png()
-        .toBuffer();
-
 console.log('Generating icons from:', source);
 
-const png = await render(512);
-const icoSizes = [16, 24, 32, 48, 64, 128, 256];
-const ico = await pngToIco(await Promise.all(icoSizes.map(render)));
+const png = await sharp(source)
+    .resize(512, 512, {
+        fit: 'contain',
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+    })
+    .png()
+    .toBuffer();
+
+// Windows executable mode uses bitmaps for small icons and PNG for larger sizes.
+const ico = png2icons.createICO(png, png2icons.BILINEAR, 0, true, true);
 const icns = png2icons.createICNS(png, png2icons.BILINEAR, 0);
 
-if (!icns) {
-    throw new Error('Could not generate the macOS ICNS icon.');
+if (!ico || !icns) {
+    throw new Error('Could not generate the application icons.');
 }
 
 await mkdir(join(root, 'resources'), { recursive: true });

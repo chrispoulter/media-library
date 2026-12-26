@@ -61,7 +61,6 @@
         "eslint-plugin-react-hooks": "^7.1.1",
         "globals": "^17.15.1",
         "jsdom": "^31.3.0",
-        "png-to-ico": "^3.0.1",
         "png2icons": "^2.0.1",
         "prettier": "^3.10.3",
         "prettier-plugin-tailwindcss": "^0.8.1",
