@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { Film, Clock, Tv, Settings, Info } from 'lucide-react';
 import appIcon from '../../../../resources/icon.png';
 import { appConfig } from '../../../shared/app-config';
+import { cn } from '../lib/utils';
 
 const nav = [
     { to: '/', name: 'Recently added', icon: Clock },
@@ -32,7 +33,12 @@ export function AppLayout() {
                             to={to}
                             end={to === '/'}
                             className={({ isActive }) =>
-                                `flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${isActive ? 'bg-muted text-primary' : 'text-muted-foreground'}`
+                                cn(
+                                    'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
+                                    isActive
+                                        ? 'bg-muted text-primary'
+                                        : 'text-muted-foreground'
+                                )
                             }
                         >
                             <Icon className="size-4" />
