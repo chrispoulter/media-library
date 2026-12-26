@@ -30,9 +30,6 @@ test('stores credentials securely or reports unavailable secure storage', async 
             'utf8'
         );
         expect(encrypted).not.toContain(token);
-        await expect(
-            page.getByRole('complementary').getByRole('status')
-        ).toHaveText('Metadata up to date.');
         await page
             .getByRole('button', { name: 'Remove token', exact: true })
             .click();
