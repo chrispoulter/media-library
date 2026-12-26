@@ -1,9 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import {
-    channels,
-    type DesktopApi,
-    type UpdateState,
-} from '../shared/contracts';
+import { channels, type DesktopApi } from '../shared/contracts';
 import type { LibraryChange } from '../shared/library';
 
 const api: DesktopApi = {
@@ -38,21 +34,7 @@ const api: DesktopApi = {
             ipcRenderer.invoke(channels.reportError, message),
     },
     updates: {
-        get: () => ipcRenderer.invoke(channels.updatesGet),
         check: () => ipcRenderer.invoke(channels.updatesCheck),
-        download: () => ipcRenderer.invoke(channels.updatesDownload),
-        install: () => ipcRenderer.invoke(channels.updatesInstall),
-        subscribe: (listener) => {
-            const wrapper = (
-                _event: Electron.IpcRendererEvent,
-                state: UpdateState
-            ) => listener(state);
-
-            ipcRenderer.on(channels.updatesChanged, wrapper);
-
-            return () =>
-                ipcRenderer.removeListener(channels.updatesChanged, wrapper);
-        },
     },
 };
 

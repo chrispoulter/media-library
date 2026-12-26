@@ -10,6 +10,9 @@ test('saves media folders and restores settings and cached posters on restart', 
     let page = await app.firstWindow();
     await page.emulateMedia({ colorScheme: 'light' });
     await openSettings(page);
+    await expect(
+        page.getByText('Updates are disabled in development.')
+    ).toBeVisible();
     await page.getByLabel('Theme').selectOption('dark');
     await page.getByLabel('Movies folder').fill(library.movies);
     await page.getByLabel('TV shows folder').fill(library.tv);
