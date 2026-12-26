@@ -90,13 +90,18 @@ describe('library metadata refresh', () => {
             .mockResolvedValueOnce({ overview: 'Description' })
             .mockResolvedValueOnce({ poster });
 
-        await service().refresh();
+        const initial = service();
+        await initial.refresh();
         expect(Object.keys(store.getEntries())).toHaveLength(3);
+        expect(initial.get().metadataStatus).toContain(
+            'No matching posters: 2'
+        );
 
         const restarted = service();
         await restarted.refresh();
         expect(provider.search).toHaveBeenCalledTimes(3);
         expect(restarted.get().items[1].overview).toBe('Description');
+        expect(restarted.get().metadataStatus).toBe('');
 
         provider.search.mockClear();
         provider.search.mockResolvedValue({ poster });
@@ -105,6 +110,7 @@ describe('library metadata refresh', () => {
             'Unknown',
             'No poster',
         ]);
+        expect(restarted.get().metadataStatus).toBe('');
 
         provider.search.mockClear();
         await restarted.refresh('all');
@@ -125,7 +131,14 @@ describe('library metadata refresh', () => {
             .mockRejectedValueOnce(new Error('Offline'))
             .mockResolvedValueOnce({ poster: url });
         posters.download.mockRejectedValueOnce(new Error('Offline'));
-        await service().refresh();
+        const initial = service();
+        await initial.refresh();
+        expect(initial.get().metadataStatus).toContain(
+            'Failed metadata requests: 1'
+        );
+        expect(initial.get().metadataStatus).toContain(
+            'Failed poster downloads: 1'
+        );
 
         provider.search.mockResolvedValueOnce(undefined);
         const restarted = service();

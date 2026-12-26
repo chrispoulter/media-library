@@ -82,7 +82,7 @@ function titlesToSearch(state: RefreshState, mode: RefreshMode) {
 
 function posterStatus(state: RefreshState) {
     return state.failedPosters.size
-        ? ` ${state.failedPosters.size} poster downloads failed; rescan to retry.`
+        ? `Failed poster downloads: ${state.failedPosters.size}. Rescan to retry.`
         : '';
 }
 
@@ -187,10 +187,7 @@ export class MetadataService {
             log.debug('Metadata skipped: no credential configured', {
                 provider: this.provider.info.id,
             });
-            onStatus(
-                `Add the ${this.provider.info.name} read access token in Settings to download posters and descriptions.` +
-                    posterStatus(state)
-            );
+            onStatus(posterStatus(state));
             return;
         }
 
@@ -199,7 +196,7 @@ export class MetadataService {
 
         if (!missing.length) {
             log.debug('Metadata up to date', { cachedTitles: items.length });
-            onStatus('Metadata up to date.' + posterStatus(state));
+            onStatus(posterStatus(state));
             return;
         }
 
@@ -322,7 +319,7 @@ export class MetadataService {
 
         for (const [index, item] of titles.entries()) {
             signal.throwIfAborted();
-            onStatus(`Downloading metadata (${index}/${titles.length})…`);
+            onStatus(`Downloading metadata (${index + 1}/${titles.length})…`);
 
             const title = {
                 provider: this.provider.info.id,
@@ -415,14 +412,14 @@ export class MetadataService {
         const details: string[] = [];
 
         if (missingPosters > 0) {
-            details.push(`${missingPosters} titles without matching posters`);
+            details.push(`No matching posters: ${missingPosters}.`);
         }
 
         if (failed > 0) {
-            details.push(`${failed} failed requests`);
+            details.push(`Failed metadata requests: ${failed}.`);
         }
 
-        const summary = details.length ? ' ' + details.join('; ') + '.' : '';
-        onStatus(`Metadata refresh complete.${summary}${posterStatus(state)}`);
+        details.push(posterStatus(state));
+        onStatus(details.filter(Boolean).join(' '));
     }
 }

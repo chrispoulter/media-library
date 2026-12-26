@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { Film, Clock, Tv, Settings, Info } from 'lucide-react';
 import appIcon from '../../../../resources/icon.png';
 import { appConfig } from '../../../shared/app-config';
+import { useLibrary } from '../features/library/library-provider';
 import { cn } from '../lib/utils';
 
 const nav = [
@@ -13,9 +14,11 @@ const nav = [
 ];
 
 export function AppLayout() {
+    const { snapshot } = useLibrary();
+
     return (
         <div className="flex h-full overflow-hidden">
-            <aside className="flex w-52 shrink-0 flex-col border-r border-border bg-card p-4">
+            <aside className="flex w-52 shrink-0 flex-col overflow-y-auto border-r border-border bg-card p-4">
                 <div className="mb-8 flex items-center gap-2 px-2 pt-3">
                     <img
                         src={appIcon}
@@ -46,6 +49,12 @@ export function AppLayout() {
                         </NavLink>
                     ))}
                 </nav>
+                <p
+                    className="mt-auto px-2 pt-4 text-xs text-muted-foreground"
+                    role="status"
+                >
+                    {snapshot?.metadataStatus}
+                </p>
             </aside>
             <main className="min-w-0 flex-1 overflow-y-auto p-8">
                 <Outlet />
