@@ -4,6 +4,7 @@ import { shell } from 'electron';
 import { z } from 'zod';
 import type {
     LibrarySnapshot,
+    LibraryChange,
     MediaItem,
     Metadata,
 } from '../../shared/library';
@@ -23,11 +24,15 @@ const metadataSchema = z.object({
     year: z.string().optional(),
 });
 
+const batchSize = 25;
+const publishIntervalMs = 1000;
+
 const key = (item: MediaItem) =>
     JSON.stringify(['v2', item.kind, item.name.toLowerCase(), item.year]);
 
 export class LibraryService {
     private snapshot: LibrarySnapshot = {
+        revision: 0,
         items: [],
         scanning: false,
         warnings: [],
@@ -38,20 +43,21 @@ export class LibraryService {
 
     private controller?: AbortController;
 
+    private pendingEntries: Record<string, Metadata> = {};
+
     constructor(
-        private readonly settings: SettingsService,
+        private readonly settings: Pick<SettingsService, 'get'>,
         private readonly provider: MetadataProvider,
-        private readonly metadataStore: MetadataStore,
-        private readonly posters: PosterCache,
-        private readonly publish: (snapshot: LibrarySnapshot) => void
+        private readonly metadataStore: Pick<
+            MetadataStore,
+            'getEntries' | 'saveEntries' | 'hasToken' | 'setToken' | 'getToken'
+        >,
+        private readonly posters: Pick<PosterCache, 'get' | 'download'>,
+        private readonly publish: (change: LibraryChange) => void
     ) {}
 
     get() {
         return this.snapshot;
-    }
-
-    getProviderInfo() {
-        return this.provider.info;
     }
 
     hasToken() {
@@ -59,12 +65,6 @@ export class LibraryService {
     }
 
     async setToken(token: string) {
-        if (!this.provider.info.credential) {
-            throw new Error(
-                'The active metadata provider does not use a token.'
-            );
-        }
-
         await this.metadataStore.setToken(token);
         log.info(
             token ? 'Metadata credential saved' : 'Metadata credential removed',
@@ -78,12 +78,32 @@ export class LibraryService {
     }
 
     private update(patch: Partial<LibrarySnapshot>) {
-        this.snapshot = { ...this.snapshot, ...patch };
-        this.publish(this.snapshot);
+        const revision = this.snapshot.revision + 1;
+        this.snapshot = { ...this.snapshot, ...patch, revision };
+        this.publish({ ...patch, revision });
+    }
+
+    flushMetadata() {
+        if (Object.keys(this.pendingEntries).length === 0) {
+            return;
+        }
+
+        try {
+            this.metadataStore.saveEntries({
+                ...this.metadataStore.getEntries(),
+                ...this.pendingEntries,
+            });
+            this.pendingEntries = {};
+        } catch (error) {
+            log.warn('Unable to save metadata cache', {
+                reason: error instanceof Error ? error.name : 'Unknown error',
+            });
+        }
     }
 
     async refresh(force = false) {
         this.controller?.abort();
+        this.flushMetadata();
 
         const controller = new AbortController();
 
@@ -136,7 +156,10 @@ export class LibraryService {
                 log.warn('Media scan warning:', warning);
             }
 
-            const cached = this.metadataStore.getEntries();
+            const cached = {
+                ...this.metadataStore.getEntries(),
+                ...this.pendingEntries,
+            };
 
             const entries: Record<string, Metadata> = {};
 
@@ -195,6 +218,24 @@ export class LibraryService {
                 scanning: false,
             });
 
+            let itemsDirty = false;
+            let lastPublish = Date.now();
+            let changes = 0;
+
+            const publishItems = (flush = false) => {
+                if (
+                    itemsDirty &&
+                    (flush ||
+                        changes >= batchSize ||
+                        Date.now() - lastPublish >= publishIntervalMs)
+                ) {
+                    this.update({ items: display() });
+                    itemsDirty = false;
+                    changes = 0;
+                    lastPublish = Date.now();
+                }
+            };
+
             const downloadPoster = async (url: string) => {
                 if (localPosters.has(url) || failedPosters.has(url)) {
                     return;
@@ -205,6 +246,8 @@ export class LibraryService {
 
                     signal.throwIfAborted();
                     localPosters.set(url, local);
+                    itemsDirty = true;
+                    changes++;
                 } catch (error) {
                     signal.throwIfAborted();
                     failedPosters.add(url);
@@ -228,23 +271,23 @@ export class LibraryService {
                 });
                 await downloadPoster(url);
                 signal.throwIfAborted();
-                this.update({ items: display() });
+                publishItems();
             }
+
+            publishItems(true);
 
             const posterStatus = () =>
                 failedPosters.size
                     ? ` ${failedPosters.size} poster downloads failed; rescan to retry.`
                     : '';
 
-            const credential = this.provider.info.credential;
-
-            if (credential && !this.hasToken()) {
-                log.info('Metadata skipped: no credential configured', {
+            if (!this.hasToken()) {
+                log.debug('Metadata skipped: no credential configured', {
                     provider: this.provider.info.id,
                 });
                 this.update({
                     metadataStatus:
-                        `Add the ${credential.label} in Settings to download posters and descriptions.` +
+                        `Add the ${this.provider.info.name} read access token in Settings to download posters and descriptions.` +
                         posterStatus(),
                 });
 
@@ -254,9 +297,7 @@ export class LibraryService {
             let token = '';
 
             try {
-                if (credential) {
-                    token = await this.metadataStore.getToken(signal);
-                }
+                token = await this.metadataStore.getToken(signal);
             } catch {
                 if (signal.aborted) {
                     return;
@@ -270,12 +311,21 @@ export class LibraryService {
                 return;
             }
 
-            const missing = scanned.items.filter(
-                (item) => force || !entries[key(item)]?.poster
-            );
+            // An entry (including an empty object for no match) represents a completed search.
+            // A missing image is retried separately, without searching the provider again.
+            const missing = [
+                ...new Map(
+                    scanned.items
+                        .filter(
+                            (item) =>
+                                force || !Object.hasOwn(entries, key(item))
+                        )
+                        .map((item) => [key(item), item])
+                ).values(),
+            ];
 
             if (!missing.length) {
-                log.info('Metadata up to date', {
+                log.debug('Metadata up to date', {
                     cachedTitles: scanned.items.length,
                 });
                 this.update({
@@ -298,6 +348,8 @@ export class LibraryService {
 
             let missingPosters = 0;
 
+            let savedSinceFlush = 0;
+
             for (const item of missing) {
                 signal.throwIfAborted();
                 this.update({
@@ -313,7 +365,7 @@ export class LibraryService {
 
                 const requestStartedAt = Date.now();
 
-                log.info('Metadata searching for title', title);
+                log.debug('Metadata searching for title', title);
 
                 try {
                     const metadata = await this.provider.search(
@@ -324,11 +376,28 @@ export class LibraryService {
 
                     signal.throwIfAborted();
 
-                    entries[key(item)] = metadata ?? {};
-                    this.metadataStore.saveEntries({ ...cached, ...entries });
+                    const next = metadata ?? {};
+                    const entryKey = key(item);
+                    const previous = entries[entryKey];
+
+                    if (
+                        JSON.stringify(previous ?? {}) !== JSON.stringify(next)
+                    ) {
+                        itemsDirty = true;
+                        changes++;
+                    }
+
+                    entries[entryKey] = next;
+                    this.pendingEntries[entryKey] = next;
+                    savedSinceFlush++;
+
+                    if (savedSinceFlush >= batchSize) {
+                        this.flushMetadata();
+                        savedSinceFlush = 0;
+                    }
 
                     if (metadata) {
-                        log.info('Metadata retrieved', {
+                        log.debug('Metadata retrieved', {
                             ...title,
                             matchedYear: metadata.year,
                             poster:
@@ -344,7 +413,7 @@ export class LibraryService {
                         signal.throwIfAborted();
                     } else {
                         missingPosters++;
-                        log.warn('Metadata poster not found', title);
+                        log.debug('Metadata poster not found', title);
                     }
                 } catch (error) {
                     signal.throwIfAborted();
@@ -358,6 +427,7 @@ export class LibraryService {
                             completed,
                             requested: missing.length,
                         });
+                        publishItems(true);
                         this.update({
                             metadataStatus: `${this.provider.info.name} returned HTTP ${error.status}. Check your token or try again later.`,
                         });
@@ -380,10 +450,11 @@ export class LibraryService {
                 }
 
                 completed++;
-                this.update({ items: display() });
+                publishItems();
             }
 
             if (!signal.aborted) {
+                publishItems(true);
                 log.info('Metadata refresh completed', {
                     requested: missing.length,
                     completed,
@@ -421,10 +492,11 @@ export class LibraryService {
             });
         } finally {
             if (signal.aborted) {
-                log.info('Library refresh cancelled');
+                log.debug('Library refresh cancelled');
             }
 
             if (this.controller === controller) {
+                this.flushMetadata();
                 this.controller = undefined;
             }
         }

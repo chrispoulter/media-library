@@ -94,7 +94,7 @@ Build output is written to `dist/`. Build on the operating system you are target
 
 ## How Media Scanning Works
 
-The app recursively scans the directories configured in Settings. No database or separate server is required.
+The app recursively scans the directories configured in Settings. No database or separate server is required. Successfully searched titles (including titles with no provider match) are cached. Use **Refresh all metadata** in Settings to explicitly repeat those searches. Missing poster downloads are retried without repeating metadata searches.
 
 - **Movies** — Movie titles are derived from filenames, for example `Example Movie (2024).mkv` or `Example.Movie.2024.1080p.mp4`.
 - **TV Shows** — Show titles and season/episode numbers are derived from filenames and folders, for example `Example.Show.S01E02.mkv`, `Example Show 1x02.mp4` or `Example Show/Season 1/S01E02.mp4`. Files without recognized episode numbering are skipped.
@@ -152,7 +152,7 @@ The application uses the `media-library-dev` subdirectory in development and `Me
 | `posters/`               | Downloaded poster images                    |
 | `logs/main.log`          | Application, scanning and metadata activity |
 
-Logs rotate at approximately 5 MB, retaining one previous file (`main.old.log`). Logs may contain media titles and poster filenames, but not provider credentials. Review them before sharing.
+Logs rotate at approximately 5 MB, retaining one previous file (`main.old.log`). For detailed per-title metadata diagnostics, launch the application with the environment variable `MEDIA_LIBRARY_LOG_LEVEL=debug`. Logs may contain media titles and poster filenames, but not provider credentials. Review them before sharing.
 
 ## Project Structure
 

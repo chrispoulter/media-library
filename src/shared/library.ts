@@ -30,8 +30,12 @@ export interface Show extends MediaFile, Metadata {
 export type MediaItem = Movie | Show;
 
 export interface LibrarySnapshot {
+    revision: number;
     items: MediaItem[];
     scanning: boolean;
     warnings: string[];
     metadataStatus: string;
 }
+
+export type LibraryChange = Partial<LibrarySnapshot> &
+    Pick<LibrarySnapshot, 'revision'>;

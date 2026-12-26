@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Metadata } from '../../../shared/library';
-import type { MetadataProviderInfo } from '../../../shared/contracts';
 import {
     MetadataRequestError,
     type MetadataProvider,
@@ -104,15 +103,9 @@ export function selectMetadata(
 }
 
 export class TmdbMetadataProvider implements MetadataProvider {
-    readonly info: MetadataProviderInfo = {
+    readonly info = {
         id: 'tmdb',
         name: 'TMDB',
-        credential: {
-            label: 'TMDB read access token',
-            description:
-                'Optional TMDB API read access token (v4 Bearer token). The token is encrypted with your operating system credential storage. Titles and movie years are sent to TMDB when fetching metadata.',
-            placeholder: 'Paste API read access token',
-        },
     };
 
     constructor(private readonly fetcher: typeof fetch = fetch) {}

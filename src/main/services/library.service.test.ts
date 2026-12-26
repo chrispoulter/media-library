@@ -1,0 +1,209 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LibraryChange, MediaItem, Metadata } from '../../shared/library';
+import { defaultSettings } from '../../shared/settings';
+import { scanMedia } from './media-scanner';
+import { LibraryService } from './library.service';
+import {
+    MetadataRequestError,
+    type MetadataProvider,
+} from './metadata/metadata-provider';
+
+vi.mock('electron', () => ({ shell: { openPath: vi.fn() } }));
+vi.mock('../infrastructure/logger', () => ({
+    log: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}));
+vi.mock('./media-scanner', () => ({
+    scanMedia: vi.fn(),
+    isVideo: vi.fn(),
+    isWithin: vi.fn(),
+}));
+
+function movie(name: string, id = name): MediaItem {
+    return {
+        id,
+        kind: 'movie',
+        name,
+        year: '2024',
+        filePath: id + '.mkv',
+        addedAt: 0,
+    };
+}
+
+function setup(items: MediaItem[]) {
+    vi.mocked(scanMedia).mockResolvedValue({
+        items,
+        files: new Map(),
+        warnings: [],
+    });
+
+    let entries: Record<string, Metadata> = {};
+    const store = {
+        getEntries: () => entries,
+        saveEntries: vi.fn((next: Record<string, Metadata>) => {
+            entries = structuredClone(next);
+        }),
+        hasToken: () => true,
+        getToken: async () => 'test-token',
+        setToken: vi.fn(async () => undefined),
+    };
+    const provider = {
+        info: { id: 'tmdb', name: 'TMDB' },
+        search: vi.fn<MetadataProvider['search']>(),
+        posterFilename: vi.fn((url: string) => url.split('/').at(-1)),
+    };
+    const posters = {
+        get: vi.fn(async (_url: string) => undefined as string | undefined),
+        download: vi.fn(
+            async (url: string) =>
+                'media-poster://cache/tmdb/' + url.split('/').at(-1)
+        ),
+    };
+    const publish = vi.fn<(change: LibraryChange) => void>();
+
+    const service = () =>
+        new LibraryService(
+            { get: () => defaultSettings },
+            provider,
+            store,
+            posters,
+            publish
+        );
+
+    return { service, store, provider, posters, publish };
+}
+
+describe('library metadata refresh', () => {
+    beforeEach(() => vi.clearAllMocks());
+
+    it('persists no-match results, reuses metadata without posters and retries explicit refetches', async () => {
+        const { service, provider, store } = setup([
+            movie('Unknown'),
+            movie('Known'),
+        ]);
+        provider.search
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValueOnce({ overview: 'Description' });
+
+        await service().refresh();
+        expect(provider.search).toHaveBeenCalledTimes(2);
+        expect(store.saveEntries).toHaveBeenCalledTimes(1);
+
+        const restarted = service();
+        await restarted.refresh();
+        expect(provider.search).toHaveBeenCalledTimes(2);
+        expect(restarted.get().items[1].overview).toBe('Description');
+
+        await restarted.refresh(true);
+        expect(provider.search).toHaveBeenCalledTimes(4);
+    });
+
+    it('does not cache transient errors and retries missing poster downloads without a search', async () => {
+        const { service, provider, posters } = setup([
+            movie('Unknown'),
+            movie('Known'),
+        ]);
+        const url = 'https://image.tmdb.org/t/p/w342/example.png';
+        provider.search
+            .mockRejectedValueOnce(new Error('Offline'))
+            .mockResolvedValueOnce({ poster: url });
+        posters.download.mockRejectedValueOnce(new Error('Offline'));
+        await service().refresh();
+
+        provider.search.mockResolvedValueOnce(undefined);
+        const restarted = service();
+        await restarted.refresh();
+        expect(provider.search).toHaveBeenCalledTimes(3);
+        expect(posters.download).toHaveBeenCalledTimes(2);
+        expect(restarted.get().items[1].poster).toBe(
+            'media-poster://cache/tmdb/example.png'
+        );
+    });
+
+    it('flushes completed searches when the provider stops the refresh', async () => {
+        const { service, provider, store } = setup([
+            movie('First'),
+            movie('Second'),
+        ]);
+        provider.search
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(new MetadataRequestError(429, true));
+        await service().refresh();
+        expect(store.saveEntries).toHaveBeenCalledOnce();
+
+        provider.search.mockResolvedValueOnce(undefined);
+        await service().refresh();
+        expect(provider.search).toHaveBeenCalledTimes(3);
+    });
+
+    it('flushes completed searches when a new scan cancels a refresh', async () => {
+        const { service, provider, store } = setup([
+            movie('First'),
+            movie('Second'),
+        ]);
+        let started!: () => void;
+        const waiting = new Promise<void>((resolve) => {
+            started = resolve;
+        });
+        provider.search.mockResolvedValueOnce(undefined).mockImplementationOnce(
+            async (_item, _token, signal) =>
+                new Promise((_, reject) => {
+                    signal.addEventListener(
+                        'abort',
+                        () => reject(signal.reason),
+                        { once: true }
+                    );
+                    started();
+                })
+        );
+        const library = service();
+        const first = library.refresh();
+        await waiting;
+        provider.search.mockResolvedValueOnce(undefined);
+        await library.refresh();
+        await first;
+        expect(provider.search).toHaveBeenCalledTimes(3);
+        expect(store.saveEntries).toHaveBeenCalledTimes(2);
+        expect(Object.keys(store.getEntries())).toHaveLength(2);
+    });
+
+    it('batches cache writes and never resends all items for unmatched-title progress', async () => {
+        const { service, provider, store, publish } = setup(
+            Array.from({ length: 500 }, (_, i) => movie(`Unknown ${i}`))
+        );
+        provider.search.mockResolvedValue(undefined);
+        await service().refresh();
+        expect(provider.search).toHaveBeenCalledTimes(500);
+        expect(store.saveEntries).toHaveBeenCalledTimes(20);
+        const itemUpdates = publish.mock.calls.filter(
+            ([change]) => change.items !== undefined
+        );
+        expect(itemUpdates).toHaveLength(2);
+        expect(itemUpdates[1][0].items).toHaveLength(500);
+        expect(
+            publish.mock.calls.some(
+                ([change]) =>
+                    change.metadataStatus?.startsWith('Downloading metadata') &&
+                    !change.items
+            )
+        ).toBe(true);
+
+        await service().refresh();
+        expect(provider.search).toHaveBeenCalledTimes(500);
+        expect(store.saveEntries).toHaveBeenCalledTimes(20);
+    });
+
+    it('only searches once for duplicate titles and updates all copies', async () => {
+        const { service, provider } = setup([
+            movie('Same', 'first'),
+            movie('Same', 'second'),
+        ]);
+        provider.search.mockResolvedValue({ overview: 'A description' });
+        const library = service();
+        await library.refresh();
+        expect(provider.search).toHaveBeenCalledOnce();
+        expect(library.get().items.map((item) => item.overview)).toEqual([
+            'A description',
+            'A description',
+        ]);
+    });
+});

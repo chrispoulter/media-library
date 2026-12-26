@@ -1,10 +1,9 @@
 import type { MediaItem, Metadata } from '../../../shared/library';
-import type { MetadataProviderInfo } from '../../../shared/contracts';
 
 export type MetadataSearchItem = Pick<MediaItem, 'kind' | 'name' | 'year'>;
 
 export interface MetadataProvider {
-    readonly info: MetadataProviderInfo;
+    readonly info: { id: string; name: string };
     search(
         item: MetadataSearchItem,
         token: string,
