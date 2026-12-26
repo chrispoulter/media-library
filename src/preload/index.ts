@@ -5,8 +5,8 @@ import type { LibraryChange } from '../shared/library';
 const api: DesktopApi = {
     library: {
         get: () => ipcRenderer.invoke(channels.libraryGet),
-        refresh: (force = false) =>
-            ipcRenderer.invoke(channels.libraryRefresh, force),
+        refresh: (mode = 'scan') =>
+            ipcRenderer.invoke(channels.libraryRefresh, mode),
         play: (id) => ipcRenderer.invoke(channels.libraryPlay, id),
         selectDirectory: () => ipcRenderer.invoke(channels.selectDirectory),
         hasToken: () => ipcRenderer.invoke(channels.tokenGet),

@@ -55,7 +55,9 @@ export function registerHandlers(deps: {
     handle(channels.libraryGet, () => deps.library.get());
 
     handle(channels.libraryRefresh, (input) => {
-        void deps.library.refresh(z.boolean().parse(input));
+        void deps.library.refresh(
+            z.enum(['scan', 'missing', 'all']).parse(input)
+        );
     });
 
     handle(channels.libraryPlay, (input) =>

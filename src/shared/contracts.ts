@@ -1,4 +1,4 @@
-import type { LibraryChange, LibrarySnapshot } from './library';
+import type { LibraryChange, LibrarySnapshot, RefreshMode } from './library';
 import type { Settings } from './settings';
 
 export const channels = {
@@ -27,7 +27,7 @@ export interface AppInfo {
 export interface DesktopApi {
     library: {
         get(): Promise<LibrarySnapshot>;
-        refresh(force?: boolean): Promise<void>;
+        refresh(mode?: RefreshMode): Promise<void>;
         play(id: string): Promise<void>;
         selectDirectory(): Promise<string | undefined>;
         hasToken(): Promise<boolean>;

@@ -1,7 +1,11 @@
 import { realpath, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { shell } from 'electron';
-import type { LibrarySnapshot, LibraryChange } from '../../shared/library';
+import type {
+    LibrarySnapshot,
+    LibraryChange,
+    RefreshMode,
+} from '../../shared/library';
 import type { SettingsService } from './settings.service';
 import { isVideo, isWithin, scanMedia, type Playable } from './media-scanner';
 import { log } from '../infrastructure/logger';
@@ -47,7 +51,7 @@ export class LibraryService {
         this.publish({ ...patch, revision });
     }
 
-    async refresh(force = false) {
+    async refresh(mode: RefreshMode = 'scan') {
         this.controller?.abort();
         this.metadata.flush();
 
@@ -73,7 +77,7 @@ export class LibraryService {
             log.info('Media scan started', {
                 moviesConfigured: Boolean(settings.moviesDirectory),
                 tvConfigured: Boolean(settings.tvShowsDirectory),
-                forceMetadata: force,
+                mode,
             });
 
             const scanned = await scanMedia(settings, signal);
@@ -103,7 +107,7 @@ export class LibraryService {
             }
 
             await this.metadata.refresh(scanned.items, {
-                force,
+                mode,
                 signal,
                 onItems: (items) => {
                     if (this.snapshot.scanning) {

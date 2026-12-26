@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { MediaItem, Metadata } from '../../../shared/library';
+import type { MediaItem, Metadata, RefreshMode } from '../../../shared/library';
 import { log } from '../../infrastructure/logger';
 import type { PosterCache } from '../poster-cache';
 import {
@@ -45,7 +45,7 @@ interface RefreshState {
 }
 
 interface RefreshOptions {
-    force: boolean;
+    mode: RefreshMode;
     signal: AbortSignal;
     onItems: (items: MediaItem[]) => void;
     onStatus: (status: string) => void;
@@ -63,14 +63,16 @@ function displayItems(state: RefreshState): MediaItem[] {
     });
 }
 
-function titlesToSearch(state: RefreshState, force: boolean) {
+function titlesToSearch(state: RefreshState, mode: RefreshMode) {
     const missing = new Map<string, MediaItem>();
 
     for (const item of state.items) {
         const key = cacheKey(item);
 
-        // An empty entry is a completed search with no match, not a missing search.
-        if (force || !Object.hasOwn(state.entries, key)) {
+        const entry = state.entries[key];
+
+        // Automatic scans skip completed searches, even if no poster was found.
+        if (mode === 'all' || !entry || (mode === 'missing' && !entry.poster)) {
             missing.set(key, item);
         }
     }
@@ -152,7 +154,7 @@ export class MetadataService {
     }
 
     async refresh(items: MediaItem[], options: RefreshOptions) {
-        const { signal, force, onItems, onStatus } = options;
+        const { signal, mode, onItems, onStatus } = options;
         const state: RefreshState = {
             items,
             entries: this.loadEntries(items),
@@ -192,6 +194,15 @@ export class MetadataService {
             return;
         }
 
+        signal.throwIfAborted();
+        const missing = titlesToSearch(state, mode);
+
+        if (!missing.length) {
+            log.debug('Metadata up to date', { cachedTitles: items.length });
+            onStatus('Metadata up to date.' + posterStatus(state));
+            return;
+        }
+
         let token: string;
 
         try {
@@ -207,14 +218,6 @@ export class MetadataService {
         }
 
         signal.throwIfAborted();
-        const missing = titlesToSearch(state, force);
-
-        if (!missing.length) {
-            log.debug('Metadata up to date', { cachedTitles: items.length });
-            onStatus('Metadata up to date.' + posterStatus(state));
-            return;
-        }
-
         await this.searchTitles(state, missing, token, options);
     }
 
@@ -306,7 +309,7 @@ export class MetadataService {
         token: string,
         options: RefreshOptions
     ) {
-        const { signal, onStatus, force } = options;
+        const { signal, onStatus, mode } = options;
         const startedAt = Date.now();
         let failed = 0;
         let missingPosters = 0;
@@ -314,7 +317,7 @@ export class MetadataService {
 
         log.info('Metadata refresh started', {
             requested: titles.length,
-            force,
+            mode,
         });
 
         for (const [index, item] of titles.entries()) {
@@ -327,7 +330,6 @@ export class MetadataService {
                 title: item.name,
                 year: item.year,
             };
-            const requestStartedAt = Date.now();
             log.debug('Metadata searching for title', title);
 
             try {
@@ -353,7 +355,6 @@ export class MetadataService {
                             metadata.poster &&
                             this.provider.posterFilename(metadata.poster),
                         hasOverview: Boolean(metadata.overview),
-                        elapsedMs: Date.now() - requestStartedAt,
                     });
                 }
 
@@ -393,7 +394,6 @@ export class MetadataService {
                             : undefined,
                     reason:
                         error instanceof Error ? error.name : 'Unknown error',
-                    elapsedMs: Date.now() - requestStartedAt,
                 });
             }
 
