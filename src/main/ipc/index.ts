@@ -94,8 +94,5 @@ export function registerHandlers(deps: {
         log.error('Renderer error:', z.string().max(2000).parse(input));
     });
 
-    handle(channels.updatesGet, () => deps.updates.get());
-    handle(channels.updatesCheck, () => deps.updates.check());
-    handle(channels.updatesDownload, () => deps.updates.download());
-    handle(channels.updatesInstall, () => deps.updates.install());
+    handle(channels.updatesCheck, () => deps.updates.check(true));
 }

@@ -14,11 +14,7 @@ export const channels = {
     appInfo: 'app:info',
     openLogs: 'app:open-logs',
     reportError: 'app:report-error',
-    updatesGet: 'updates:get',
     updatesCheck: 'updates:check',
-    updatesDownload: 'updates:download',
-    updatesInstall: 'updates:install',
-    updatesChanged: 'updates:changed',
 } as const;
 
 export interface AppInfo {
@@ -27,21 +23,6 @@ export interface AppInfo {
     platform: string;
     development: boolean;
 }
-
-export type UpdateState = {
-    status:
-        | 'disabled'
-        | 'idle'
-        | 'checking'
-        | 'available'
-        | 'current'
-        | 'downloading'
-        | 'ready'
-        | 'error';
-    version?: string;
-    progress?: number;
-    message?: string;
-};
 
 export interface DesktopApi {
     library: {
@@ -63,10 +44,6 @@ export interface DesktopApi {
         reportError(message: string): Promise<void>;
     };
     updates: {
-        get(): Promise<UpdateState>;
         check(): Promise<void>;
-        download(): Promise<void>;
-        install(): Promise<void>;
-        subscribe(listener: (state: UpdateState) => void): () => void;
     };
 }

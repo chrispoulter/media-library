@@ -4,7 +4,6 @@ import { AppTheme } from './theme';
 import { AppLayout } from '../layouts/app-layout';
 import { LibraryPage, TitlePage } from '../features/library/library-page';
 import { LibraryProvider } from '../features/library/library-provider';
-import { UpdateProvider } from '../features/settings/update-provider';
 import { SettingsPage } from '../features/settings/settings-page';
 import { AboutPage } from '../features/about/about-page';
 
@@ -17,9 +16,7 @@ export function App() {
         <QueryClientProvider client={queryClient}>
             <AppTheme />
             <LibraryProvider>
-                <UpdateProvider>
-                    <AppRoutes />
-                </UpdateProvider>
+                <AppRoutes />
             </LibraryProvider>
         </QueryClientProvider>
     );

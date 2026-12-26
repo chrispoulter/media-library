@@ -12,7 +12,7 @@ A desktop application for organizing and browsing your personal collection of mo
 - **Settings** — Configure media directories, theme preference and metadata provider credentials.
 - **Light / Dark / System theme** — Follow the system preference or select a theme manually.
 - **Persistent window state** — Restore window size, position and maximized state across restarts.
-- **Automatic updates** — Check for application updates and choose when to download and install them.
+- **Automatic updates** — Check at startup or manually in Settings. Native dialogs ask before downloading in the background and restarting to install.
 
 ## Supported Formats
 
