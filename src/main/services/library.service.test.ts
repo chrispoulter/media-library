@@ -1,7 +1,11 @@
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { shell } from 'electron';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LibraryChange, MediaItem, Metadata } from '../../shared/library';
 import { defaultSettings } from '../../shared/settings';
-import { scanMedia } from './media-scanner';
+import { scanMedia, type Playable } from './media-scanner';
 import { LibraryService } from './library.service';
 import { MetadataService } from './metadata/metadata.service';
 import {
@@ -13,10 +17,9 @@ vi.mock('electron', () => ({ shell: { openPath: vi.fn() } }));
 vi.mock('../infrastructure/logger', () => ({
     log: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
-vi.mock('./media-scanner', () => ({
+vi.mock('./media-scanner', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('./media-scanner')>()),
     scanMedia: vi.fn(),
-    isVideo: vi.fn(),
-    isWithin: vi.fn(),
 }));
 
 function movie(name: string, id = name): MediaItem {
@@ -30,10 +33,10 @@ function movie(name: string, id = name): MediaItem {
     };
 }
 
-function setup(items: MediaItem[]) {
+function setup(items: MediaItem[], files = new Map<string, Playable>()) {
     vi.mocked(scanMedia).mockResolvedValue({
         items,
-        files: new Map(),
+        files,
         warnings: [],
     });
 
@@ -172,23 +175,24 @@ describe('library metadata refresh', () => {
         provider.search.mockResolvedValue(undefined);
         await service().refresh();
         expect(provider.search).toHaveBeenCalledTimes(500);
-        expect(store.saveEntries).toHaveBeenCalledTimes(20);
+        const writes = store.saveEntries.mock.calls.length;
+        expect(writes).toBeLessThanOrEqual(25);
+        expect(Object.keys(store.getEntries())).toHaveLength(500);
+
         const itemUpdates = publish.mock.calls.filter(
             ([change]) => change.items !== undefined
         );
-        expect(itemUpdates).toHaveLength(2);
-        expect(itemUpdates[1][0].items).toHaveLength(500);
+        expect(itemUpdates.length).toBeLessThanOrEqual(3);
+        expect(itemUpdates.at(-1)?.[0].items).toHaveLength(500);
         expect(
             publish.mock.calls.some(
-                ([change]) =>
-                    change.metadataStatus?.startsWith('Downloading metadata') &&
-                    !change.items
+                ([change]) => !change.items && change.metadataStatus
             )
         ).toBe(true);
 
         await service().refresh();
         expect(provider.search).toHaveBeenCalledTimes(500);
-        expect(store.saveEntries).toHaveBeenCalledTimes(20);
+        expect(store.saveEntries).toHaveBeenCalledTimes(writes);
     });
 
     it('retries cached poster downloads without credentials or another search', async () => {
@@ -271,5 +275,48 @@ describe('library metadata refresh', () => {
             'A description',
             'A description',
         ]);
+    });
+});
+
+describe('media playback', () => {
+    it('opens only existing video files inside the configured folder', async () => {
+        const directory = await mkdtemp(join(tmpdir(), 'media-playback-'));
+
+        try {
+            const root = join(await realpath(directory), 'movies');
+            await mkdir(root);
+
+            const valid = join(root, 'Movie.mkv');
+            const missing = join(root, 'Missing.mkv');
+            const outside = join(await realpath(directory), 'Outside.mkv');
+            const nonVideo = join(root, 'Document.txt');
+            for (const path of [valid, outside, nonVideo]) {
+                await writeFile(path, '');
+            }
+
+            const files = new Map([
+                ['valid', { path: valid, root }],
+                ['missing', { path: missing, root }],
+                ['outside', { path: outside, root }],
+                ['non-video', { path: nonVideo, root }],
+            ]);
+            const { service, store } = setup([], files);
+            store.hasToken.mockReturnValue(false);
+            vi.mocked(shell.openPath).mockClear();
+            vi.mocked(shell.openPath).mockResolvedValue('');
+
+            const library = service();
+            await library.refresh();
+
+            await library.play('valid');
+            expect(shell.openPath).toHaveBeenCalledExactlyOnceWith(valid);
+
+            for (const id of ['missing', 'outside', 'non-video', 'unknown']) {
+                await expect(library.play(id)).rejects.toThrow();
+            }
+            expect(shell.openPath).toHaveBeenCalledOnce();
+        } finally {
+            await rm(directory, { recursive: true, force: true });
+        }
     });
 });

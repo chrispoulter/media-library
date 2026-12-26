@@ -22,27 +22,20 @@ describe('credential storage', () => {
         );
     });
 
-    it('stores the asynchronous encryption result as base64', async () => {
+    it('round-trips encrypted credentials and preserves the rotation flag', async () => {
         const ciphertext = Buffer.from([0x12, 0x34, 0x56]);
+        const result = { result: 'test-token', shouldReEncrypt: true };
 
         vi.mocked(safeStorage.encryptStringAsync).mockResolvedValue(ciphertext);
-        await expect(credentials.encrypt('test-token')).resolves.toBe(
-            ciphertext.toString('base64')
-        );
+        vi.mocked(safeStorage.decryptStringAsync).mockResolvedValue(result);
+
+        const stored = await credentials.encrypt('test-token');
+        expect(stored).toBe(ciphertext.toString('base64'));
         expect(safeStorage.encryptStringAsync).toHaveBeenCalledWith(
             'test-token'
         );
-    });
 
-    it('decodes stored ciphertext and returns the async decryption result and rotation flag', async () => {
-        const ciphertext = Buffer.from([0x12, 0x34, 0x56]);
-
-        const result = { result: 'test-token', shouldReEncrypt: true };
-
-        vi.mocked(safeStorage.decryptStringAsync).mockResolvedValue(result);
-        await expect(
-            credentials.decrypt(ciphertext.toString('base64'))
-        ).resolves.toEqual(result);
+        await expect(credentials.decrypt(stored)).resolves.toEqual(result);
         expect(safeStorage.decryptStringAsync).toHaveBeenCalledWith(ciphertext);
     });
 

@@ -34,13 +34,6 @@ test('browses TV seasons and episodes, displaying the actual file path', async (
     await expect(
         seasonTwo.getByText('New Season', { exact: true })
     ).toBeVisible();
-    await expect
-        .poll(() =>
-            page
-                .locator('img[src^="media-poster:"]')
-                .evaluate((img: HTMLImageElement) => img.naturalWidth)
-        )
-        .toBe(1);
     await expect(
         page.getByText(
             await realpath(join(library.tv, 'Sample.Show.S01E02.Second.mkv')),

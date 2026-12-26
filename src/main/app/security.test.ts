@@ -1,7 +1,8 @@
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isTrustedUrl } from './security';
+import type { IpcMainInvokeEvent, WebContents } from 'electron';
+import { assertTrustedSender, isTrustedUrl } from './security';
 
 const file = resolve('out/renderer/index.html');
 
@@ -40,5 +41,39 @@ describe('IPC sender URL trust', () => {
         expect(isTrustedUrl(dev + '#/settings', file, dev)).toBe(true);
         expect(isTrustedUrl('http://localhost:5174/', file, dev)).toBe(false);
         expect(isTrustedUrl(dev + 'untrusted', file, dev)).toBe(false);
+    });
+});
+
+describe('IPC sender trust', () => {
+    it('accepts only the trusted window and its main frame', () => {
+        const mainFrame = { url: pathToFileURL(file).href };
+        const trusted = { mainFrame } as WebContents;
+        const event = {
+            sender: trusted,
+            senderFrame: mainFrame,
+        } as IpcMainInvokeEvent;
+
+        expect(() => assertTrustedSender(event, trusted, file)).not.toThrow();
+        expect(() => assertTrustedSender(event, undefined, file)).toThrow();
+        expect(() =>
+            assertTrustedSender(
+                { ...event, sender: { mainFrame } as WebContents },
+                trusted,
+                file
+            )
+        ).toThrow();
+        expect(() =>
+            assertTrustedSender(
+                {
+                    ...event,
+                    senderFrame: { ...mainFrame } as Electron.WebFrameMain,
+                },
+                trusted,
+                file
+            )
+        ).toThrow();
+
+        mainFrame.url = 'https://example.com';
+        expect(() => assertTrustedSender(event, trusted, file)).toThrow();
     });
 });
