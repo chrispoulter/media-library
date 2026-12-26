@@ -75,29 +75,17 @@ async function readImage(response: Response, extension: ImageExtension) {
         throw new Error('Invalid poster response.');
     }
 
-    const reader = response.body.getReader();
     const chunks: Uint8Array[] = [];
     let size = 0;
 
-    try {
-        while (true) {
-            const { done, value } = await reader.read();
+    for await (const chunk of response.body) {
+        size += chunk.byteLength;
 
-            if (done) {
-                break;
-            }
-
-            size += value.byteLength;
-
-            if (size > maxBytes) {
-                throw new Error('Poster exceeds the maximum image size.');
-            }
-
-            chunks.push(value);
+        if (size > maxBytes) {
+            throw new Error('Poster exceeds the maximum image size.');
         }
-    } finally {
-        await reader.cancel();
-        reader.releaseLock();
+
+        chunks.push(chunk);
     }
 
     const bytes = Buffer.concat(chunks);
@@ -189,7 +177,7 @@ export class PosterCache {
             await rm(temporary, { force: true });
         }
 
-        log.info('Metadata poster downloaded', {
+        log.debug('Metadata poster downloaded', {
             provider: this.provider.info.id,
             poster: file.name,
             bytes: bytes.length,
@@ -213,7 +201,7 @@ export class PosterCache {
             const { extension } = file;
             const bytes = await readFile(join(this.directory, file.name));
 
-            if (bytes.length > maxBytes || !isImage(bytes, extension)) {
+            if (bytes.length === 0 || bytes.length > maxBytes) {
                 return new Response(null, { status: 404 });
             }
 
