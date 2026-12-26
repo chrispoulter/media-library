@@ -12,6 +12,7 @@ import { registerHandlers } from './ipc';
 import { PosterCache, posterScheme } from './services/poster-cache';
 import { TmdbMetadataProvider } from './services/metadata/tmdb-metadata-provider';
 import { MetadataStore } from './services/metadata/metadata-store';
+import { MetadataService } from './services/metadata/metadata.service';
 
 protocol.registerSchemesAsPrivileged([
     { scheme: posterScheme, privileges: { standard: true, secure: true } },
@@ -76,6 +77,12 @@ if (!lock) {
                 provider
             );
 
+            const metadata = new MetadataService(
+                provider,
+                metadataStore,
+                posters
+            );
+
             protocol.handle(posterScheme, (request) =>
                 request.method === 'GET'
                     ? posters.serve(request.url)
@@ -84,9 +91,7 @@ if (!lock) {
 
             const library = new LibraryService(
                 settings,
-                provider,
-                metadataStore,
-                posters,
+                metadata,
                 (snapshot) => {
                     if (window && !window.isDestroyed()) {
                         window.webContents.send(
@@ -127,7 +132,7 @@ if (!lock) {
             });
 
             app.on('before-quit', () => {
-                library.flushMetadata();
+                metadata.flush();
                 log.info('Application shutting down');
             });
         })
