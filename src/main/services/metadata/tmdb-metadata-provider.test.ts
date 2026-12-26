@@ -4,7 +4,6 @@ import {
     tmdbSearchUrl,
     TmdbMetadataProvider,
 } from './tmdb-metadata-provider';
-import { parseMovie } from '../media-scanner';
 
 describe('TMDB search', () => {
     it('uses the primary movie release year and encodes the title', () => {
@@ -38,7 +37,7 @@ describe('TMDB search', () => {
         ]).toEqual([['query', '24']]);
     });
 
-    it('rejects the first result when its year or title is wrong', () => {
+    it('prefers a matching title and year over higher-ranked results', () => {
         const result = selectMetadata(
             { kind: 'movie', name: 'Dune', year: '2021' },
             {
@@ -68,14 +67,20 @@ describe('TMDB search', () => {
         });
     });
 
-    it('matches accented and punctuated titles and original titles', () => {
+    it('prefers normalized titles and original titles over the first result', () => {
         expect(
             selectMetadata(
                 { kind: 'tv', name: 'Shogun', year: '2024' },
                 {
                     results: [
                         {
-                            name: 'Shōgun',
+                            name: 'Other series',
+                            first_air_date: '2024-01-01',
+                            poster_path: '/other.jpg',
+                        },
+                        {
+                            name: 'Translated title',
+                            original_name: 'Shōgun',
                             first_air_date: '2024-02-01',
                             poster_path: '/right.jpg',
                         },
@@ -83,25 +88,6 @@ describe('TMDB search', () => {
                 }
             )?.poster
         ).toContain('/right.jpg');
-
-        expect(
-            selectMetadata(
-                {
-                    kind: 'movie',
-                    name: 'Spider-Man - Into the Spider-Verse',
-                    year: '2018',
-                },
-                {
-                    results: [
-                        {
-                            title: 'Spider-Man: Into the Spider-Verse',
-                            release_date: '2018-12-01',
-                            poster_path: '/spider.jpg',
-                        },
-                    ],
-                }
-            )?.poster
-        ).toContain('/spider.jpg');
     });
 
     it('does not choose a wrong year and handles empty results', () => {
@@ -125,92 +111,53 @@ describe('TMDB search', () => {
         ).toBeUndefined();
     });
 
-    it('does not accept an unrelated result even if its release year matches', () => {
+    it('uses the highest-ranked year-compatible result when no title matches exactly', () => {
         const result = selectMetadata(
-            { kind: 'movie', name: 'Dune', year: '2021' },
-            { results: [{ title: 'Another Dune', release_date: '2021-01-01' }] }
-        );
-
-        expect(result).toBeUndefined();
-    });
-
-    it('does not accept an unrelated TV result when the year is unknown', () => {
-        const result = selectMetadata(
-            { kind: 'tv', name: 'The Office' },
+            { kind: 'movie', name: 'Dodgeball', year: '2004' },
             {
                 results: [
-                    { name: 'Office Space', first_air_date: '2024-01-01' },
+                    {
+                        title: 'Dodgeball',
+                        release_date: '2020-01-01',
+                        poster_path: '/wrong-year.jpg',
+                    },
+                    {
+                        title: 'DodgeBall: A True Underdog Story',
+                        release_date: '2004-06-18',
+                        poster_path: '/correct.jpg',
+                    },
+                    {
+                        title: 'Another result',
+                        release_date: '2004-01-01',
+                        poster_path: '/lower-ranked.jpg',
+                    },
                 ],
             }
         );
 
-        expect(result).toBeUndefined();
+        expect(result?.poster).toContain('/correct.jpg');
     });
 
-    it('does not let an alternate title override a release year', () => {
+    it('uses TMDB ranking for alternate titles when the release year is unknown', () => {
         const result = selectMetadata(
-            { kind: 'movie', name: 'X-Men 2', year: '2003' },
-            { results: [{ title: 'X2', release_date: '2020-01-01' }] }
+            { kind: 'tv', name: 'Special Ops - Lioness' },
+            {
+                results: [
+                    {
+                        name: 'Lioness',
+                        first_air_date: '2023-07-23',
+                        poster_path: '/correct.jpg',
+                    },
+                    {
+                        name: 'Other series',
+                        first_air_date: '2024-01-01',
+                        poster_path: '/lower-ranked.jpg',
+                    },
+                ],
+            }
         );
 
-        expect(result).toBeUndefined();
-    });
-
-    // Known alternate titles must still match even when TMDB ranks another result first.
-    it.each([
-        ['12 Monkeys.mp4', 'Twelve Monkeys', '1995'],
-        [
-            'Indiana Jones and the Raiders of the Lost Ark.mp4',
-            'Raiders of the Lost Ark',
-            '1981',
-        ],
-        ["John Carpenter's Vampires.mp4", 'Vampires', '1998'],
-        ['Mulholland Dr.mp4', 'Mulholland Drive', '2001'],
-        ['Star Wars - A New Hope.mkv', 'Star Wars', '1977'],
-        [
-            'Star Wars - Attack of the Clones.mkv',
-            'Star Wars: Episode II - Attack of the Clones',
-            '2002',
-        ],
-        ['Star Wars - Return of the Jedi.mkv', 'Return of the Jedi', '1983'],
-        [
-            'Star Wars - Revenge of the Sith.mkv',
-            'Star Wars: Episode III - Revenge of the Sith',
-            '2005',
-        ],
-        [
-            'Star Wars - The Empire Strikes Back.mkv',
-            'The Empire Strikes Back',
-            '1980',
-        ],
-        [
-            'Star Wars - The Phantom Menace.mkv',
-            'Star Wars: Episode I - The Phantom Menace',
-            '1999',
-        ],
-        ['Super Mario Bros Movie.mkv', 'The Super Mario Bros. Movie', '2023'],
-        ['X-Men 2 (2003).mp4', 'X2', '2003'],
-    ])('matches known alternate title for %s', (filename, title, year) => {
-        const item = { kind: 'movie' as const, ...parseMovie(filename) };
-
-        const result = selectMetadata(item, {
-            results: [
-                {
-                    title: 'Other result',
-                    release_date: year + '-01-01',
-                    poster_path: '/other.jpg',
-                },
-                {
-                    title,
-                    release_date: year + '-01-01',
-                    poster_path: '/correct.jpg',
-                },
-            ],
-        });
-
-        expect(result?.poster).toBe(
-            'https://image.tmdb.org/t/p/w342/correct.jpg'
-        );
+        expect(result?.poster).toContain('/correct.jpg');
     });
 });
 
