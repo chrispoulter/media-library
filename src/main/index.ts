@@ -126,7 +126,10 @@ if (!lock) {
                 }
             });
 
-            app.on('before-quit', () => log.info('Application shutting down'));
+            app.on('before-quit', () => {
+                library.flushMetadata();
+                log.info('Application shutting down');
+            });
         })
         .catch((error: unknown) => {
             log.error('Startup failed', error);

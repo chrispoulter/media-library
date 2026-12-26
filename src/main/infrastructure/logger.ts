@@ -7,7 +7,8 @@ export function initLogger() {
     log.transports.file.resolvePathFn = () =>
         join(app.getPath('logs'), 'main.log');
     log.transports.file.maxSize = 5 * 1024 * 1024;
-    log.transports.file.level = 'info';
+    log.transports.file.level =
+        process.env.MEDIA_LIBRARY_LOG_LEVEL === 'debug' ? 'debug' : 'info';
     log.transports.console.level = 'debug';
     log.errorHandler.startCatching({ showDialog: false });
     log.info('Application started', {

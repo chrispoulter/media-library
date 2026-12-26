@@ -4,7 +4,7 @@ import {
     type DesktopApi,
     type UpdateState,
 } from '../shared/contracts';
-import type { LibrarySnapshot } from '../shared/library';
+import type { LibraryChange } from '../shared/library';
 
 const api: DesktopApi = {
     library: {
@@ -13,13 +13,12 @@ const api: DesktopApi = {
             ipcRenderer.invoke(channels.libraryRefresh, force),
         play: (id) => ipcRenderer.invoke(channels.libraryPlay, id),
         selectDirectory: () => ipcRenderer.invoke(channels.selectDirectory),
-        metadataProvider: () => ipcRenderer.invoke(channels.metadataProvider),
         hasToken: () => ipcRenderer.invoke(channels.tokenGet),
         setToken: (token) => ipcRenderer.invoke(channels.tokenSet, token),
         subscribe: (listener) => {
             const wrapper = (
                 _event: Electron.IpcRendererEvent,
-                state: LibrarySnapshot
+                state: LibraryChange
             ) => listener(state);
 
             ipcRenderer.on(channels.libraryChanged, wrapper);
