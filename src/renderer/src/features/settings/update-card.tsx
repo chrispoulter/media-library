@@ -1,26 +1,8 @@
-import { useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
-
-const key = ['updates'] as const;
+import { runUpdateAction, useUpdates } from './use-updates';
 
 export function UpdateCard() {
-    const client = useQueryClient();
-
-    const { data, isError } = useQuery({
-        queryKey: key,
-        queryFn: () => window.api.updates.get(),
-        staleTime: Infinity,
-    });
-
-    useEffect(
-        () =>
-            window.api.updates.subscribe((state) =>
-                client.setQueryData(key, state)
-            ),
-        [client]
-    );
+    const { data, isError } = useUpdates();
 
     const status = data?.status ?? 'idle';
 
@@ -34,9 +16,6 @@ export function UpdateCard() {
         ready: 'Update ready. Restart to install.',
         error: data?.message ?? 'Update check failed.',
     };
-
-    const run = (action: () => Promise<void>) =>
-        void action().catch(() => toast.error('Update request failed.'));
 
     return (
         <section className="rounded-xl border border-border bg-card p-5">
@@ -57,12 +36,18 @@ export function UpdateCard() {
                 <div className="mt-4">
                     {status === 'available' ? (
                         <Button
-                            onClick={() => run(window.api.updates.download)}
+                            onClick={() =>
+                                runUpdateAction(window.api.updates.download)
+                            }
                         >
                             Download update
                         </Button>
                     ) : status === 'ready' ? (
-                        <Button onClick={() => run(window.api.updates.install)}>
+                        <Button
+                            onClick={() =>
+                                runUpdateAction(window.api.updates.install)
+                            }
+                        >
                             Restart and install
                         </Button>
                     ) : (
@@ -73,7 +58,9 @@ export function UpdateCard() {
                                 status === 'checking' ||
                                 status === 'downloading'
                             }
-                            onClick={() => run(window.api.updates.check)}
+                            onClick={() =>
+                                runUpdateAction(window.api.updates.check)
+                            }
                         >
                             Check for updates
                         </Button>
