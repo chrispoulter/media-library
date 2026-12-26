@@ -43,9 +43,8 @@ export function MetadataSettings() {
         <section className="space-y-4 rounded-xl border border-border bg-card p-5">
             <h2 className="font-semibold">Movie and TV metadata</h2>
             <p className="text-sm text-muted-foreground">
-                Optional TMDB API read access token (v4 Bearer token). The token
-                is encrypted with your operating system credential storage.
-                Titles and movie years are sent to TMDB when fetching metadata.
+                TMDB API read access token. Titles and movie years are sent to
+                TMDB when fetching metadata.
             </p>
             <form
                 className="space-y-2"
