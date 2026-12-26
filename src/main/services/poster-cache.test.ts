@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PosterCache } from './poster-cache';
 import { log } from '../infrastructure/logger';
 
-vi.mock('../infrastructure/logger', () => ({ log: { info: vi.fn() } }));
+vi.mock('../infrastructure/logger', () => ({ log: { debug: vi.fn() } }));
 
 const url = 'https://images.example.com/art/example.png';
 
@@ -72,7 +72,7 @@ describe('poster cache', () => {
         expect(await restarted.get(url)).toBe(local);
         expect(await restarted.download(url, signal)).toBe(local);
         expect(offline).not.toHaveBeenCalled();
-        expect(log.info).toHaveBeenCalledExactlyOnceWith(
+        expect(log.debug).toHaveBeenCalledExactlyOnceWith(
             'Metadata poster downloaded',
             {
                 provider: provider.info.id,
