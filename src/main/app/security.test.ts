@@ -11,6 +11,23 @@ describe('IPC sender URL trust', () => {
             isTrustedUrl(pathToFileURL(file).href + '#/settings', file)
         ).toBe(true));
 
+    it.runIf(process.platform === 'win32')(
+        'accepts differing drive-letter case without trusting another file',
+        () => {
+            const lower = file.replace(/^[A-Z]:/i, (drive) =>
+                drive.toLowerCase()
+            );
+            const upper = file.replace(/^[A-Z]:/i, (drive) =>
+                drive.toUpperCase()
+            );
+            expect(isTrustedUrl(pathToFileURL(upper).href, lower)).toBe(true);
+            expect(isTrustedUrl(pathToFileURL(lower).href, upper)).toBe(true);
+            expect(
+                isTrustedUrl(pathToFileURL(upper + '.other').href, lower)
+            ).toBe(false);
+        }
+    );
+
     it('rejects other files and remote URLs', () => {
         expect(
             isTrustedUrl(pathToFileURL(resolve('other.html')).href, file)
