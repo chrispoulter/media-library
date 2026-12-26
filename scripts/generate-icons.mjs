@@ -18,7 +18,6 @@ const png = await sharp(source)
     .png()
     .toBuffer();
 
-// Windows executable mode uses bitmaps for small icons and PNG for larger sizes.
 const ico = png2icons.createICO(png, png2icons.BILINEAR, 0, true, true);
 const icns = png2icons.createICNS(png, png2icons.BILINEAR, 0);
 
