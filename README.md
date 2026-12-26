@@ -94,7 +94,7 @@ Build output is written to `dist/`. Build on the operating system you are target
 
 ## How Media Scanning Works
 
-The app recursively scans the directories configured in Settings. No database or separate server is required. Successfully searched titles (including titles with no provider match) are cached. Use **Refresh all metadata** in Settings to explicitly repeat those searches. Missing poster downloads are retried without repeating metadata searches.
+The app recursively scans the directories configured in Settings. No database or separate server is required. Successfully searched titles (including titles with no provider match) are cached. Use **Fetch missing metadata** in Settings to retry titles that have not been searched or have no poster URL, or **Refresh all metadata** to repeat every search. Missing poster downloads are retried without repeating metadata searches.
 
 - **Movies** — Movie titles are derived from filenames, for example `Example Movie (2024).mkv` or `Example.Movie.2024.1080p.mp4`.
 - **TV Shows** — Show titles and season/episode numbers are derived from filenames and folders, for example `Example.Show.S01E02.mkv`, `Example Show 1x02.mp4` or `Example Show/Season 1/S01E02.mp4`. Files without recognized episode numbering are skipped.

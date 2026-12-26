@@ -77,26 +77,42 @@ function setup(items: MediaItem[], files = new Map<string, Playable>()) {
 describe('library metadata refresh', () => {
     beforeEach(() => vi.clearAllMocks());
 
-    it('persists no-match results, reuses metadata without posters and retries explicit refetches', async () => {
+    it('skips previous searches on scan, retries missing metadata and refreshes all on request', async () => {
         const { service, provider, store } = setup([
             movie('Unknown'),
+            movie('No poster'),
             movie('Known'),
         ]);
+        const poster = 'https://image.tmdb.org/t/p/w342/example.png';
+
         provider.search
             .mockResolvedValueOnce(undefined)
-            .mockResolvedValueOnce({ overview: 'Description' });
+            .mockResolvedValueOnce({ overview: 'Description' })
+            .mockResolvedValueOnce({ poster });
 
         await service().refresh();
-        expect(provider.search).toHaveBeenCalledTimes(2);
-        expect(store.saveEntries).toHaveBeenCalledTimes(1);
+        expect(Object.keys(store.getEntries())).toHaveLength(3);
 
         const restarted = service();
         await restarted.refresh();
-        expect(provider.search).toHaveBeenCalledTimes(2);
+        expect(provider.search).toHaveBeenCalledTimes(3);
         expect(restarted.get().items[1].overview).toBe('Description');
 
-        await restarted.refresh(true);
-        expect(provider.search).toHaveBeenCalledTimes(4);
+        provider.search.mockClear();
+        provider.search.mockResolvedValue({ poster });
+        await restarted.refresh('missing');
+        expect(provider.search.mock.calls.map(([item]) => item.name)).toEqual([
+            'Unknown',
+            'No poster',
+        ]);
+
+        provider.search.mockClear();
+        await restarted.refresh('all');
+        expect(provider.search.mock.calls.map(([item]) => item.name)).toEqual([
+            'Unknown',
+            'No poster',
+            'Known',
+        ]);
     });
 
     it('does not cache transient errors and retries missing poster downloads without a search', async () => {
@@ -113,7 +129,7 @@ describe('library metadata refresh', () => {
 
         provider.search.mockResolvedValueOnce(undefined);
         const restarted = service();
-        await restarted.refresh();
+        await restarted.refresh('missing');
         expect(provider.search).toHaveBeenCalledTimes(3);
         expect(posters.download).toHaveBeenCalledTimes(2);
         expect(restarted.get().items[1].poster).toBe(

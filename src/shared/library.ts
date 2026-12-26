@@ -1,3 +1,5 @@
+export type RefreshMode = 'scan' | 'missing' | 'all';
+
 export interface MediaFile {
     id: string;
     name: string;

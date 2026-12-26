@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import type { RefreshMode } from '../../../../shared/library';
 import { Button } from '../../components/ui/button';
 
-async function refreshMetadata(force = false) {
+async function refreshMetadata(mode: RefreshMode) {
     try {
-        await window.api.library.refresh(force);
+        await window.api.library.refresh(mode);
         toast.info(
-            force ? 'Refreshing all metadata' : 'Fetching missing metadata'
+            mode === 'all'
+                ? 'Refreshing all metadata'
+                : 'Fetching missing metadata'
         );
     } catch {
         toast.error('Could not refresh metadata');
@@ -90,14 +93,14 @@ export function MetadataSettings() {
                 <Button
                     variant="outline"
                     disabled={!query.data}
-                    onClick={() => void refreshMetadata()}
+                    onClick={() => void refreshMetadata('missing')}
                 >
                     Fetch missing metadata
                 </Button>
                 <Button
                     variant="outline"
                     disabled={!query.data}
-                    onClick={() => void refreshMetadata(true)}
+                    onClick={() => void refreshMetadata('all')}
                 >
                     Refresh all metadata
                 </Button>
