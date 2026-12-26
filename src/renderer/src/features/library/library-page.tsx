@@ -12,7 +12,7 @@ import {
 import { toast } from 'sonner';
 import type { MediaItem } from '../../../../shared/library';
 import { Button } from '../../components/ui/button';
-import { useLibrary } from './use-library';
+import { useLibrary } from './library-provider';
 
 const play = (id: string) =>
     void window.api.library
@@ -50,7 +50,7 @@ function Poster({ item }: { item: MediaItem }) {
 }
 
 export function LibraryPage({ mode }: { mode: 'recent' | 'movie' | 'tv' }) {
-    const query = useLibrary();
+    const { snapshot, loading, error, retry } = useLibrary();
 
     const [search, setSearch] = useState('');
 
@@ -63,14 +63,12 @@ export function LibraryPage({ mode }: { mode: 'recent' | 'movie' | 'tv' }) {
               ? 'Movies'
               : 'TV shows';
 
-    const state = query.data;
-
     const candidates =
         mode === 'recent'
-            ? [...(state?.items ?? [])]
+            ? [...(snapshot?.items ?? [])]
                   .sort((a, b) => b.addedAt - a.addedAt)
                   .slice(0, 100)
-            : (state?.items ?? []).filter((item) => item.kind === mode);
+            : (snapshot?.items ?? []).filter((item) => item.kind === mode);
 
     const visible = candidates
         .filter((item) =>
@@ -90,14 +88,14 @@ export function LibraryPage({ mode }: { mode: 'recent' | 'movie' | 'tv' }) {
                         {title}
                     </h1>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        {state?.scanning
+                        {snapshot?.scanning
                             ? 'Scanning your folders…'
                             : `${visible.length} titles`}
                     </p>
                 </div>
                 <Button
                     variant="outline"
-                    disabled={state?.scanning}
+                    disabled={snapshot?.scanning}
                     onClick={() =>
                         void window.api.library
                             .refresh()
@@ -108,7 +106,9 @@ export function LibraryPage({ mode }: { mode: 'recent' | 'movie' | 'tv' }) {
                 >
                     <RefreshCw
                         className={
-                            state?.scanning ? 'size-4 animate-spin' : 'size-4'
+                            snapshot?.scanning
+                                ? 'size-4 animate-spin'
+                                : 'size-4'
                         }
                     />{' '}
                     Rescan
@@ -135,7 +135,7 @@ export function LibraryPage({ mode }: { mode: 'recent' | 'movie' | 'tv' }) {
                     <option value="recent">Recently added</option>
                 </select>
             </div>
-            {state?.warnings.map((warning) => (
+            {snapshot?.warnings.map((warning) => (
                 <p
                     key={warning}
                     role="alert"
@@ -144,17 +144,17 @@ export function LibraryPage({ mode }: { mode: 'recent' | 'movie' | 'tv' }) {
                     {warning}
                 </p>
             ))}
-            {state?.metadataStatus && (
+            {snapshot?.metadataStatus && (
                 <p className="text-xs text-muted-foreground" role="status">
-                    {state.metadataStatus}
+                    {snapshot.metadataStatus}
                 </p>
             )}
-            {query.isError ? (
+            {error ? (
                 <p role="alert">
                     Could not load library.{' '}
-                    <Button onClick={() => void query.refetch()}>Retry</Button>
+                    <Button onClick={retry}>Retry</Button>
                 </p>
-            ) : query.isPending || state?.scanning ? (
+            ) : loading || snapshot?.scanning ? (
                 <p>Loading library…</p>
             ) : visible.length === 0 ? (
                 <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border p-6 text-center">
@@ -226,9 +226,9 @@ export function LibraryPage({ mode }: { mode: 'recent' | 'movie' | 'tv' }) {
 export function TitlePage() {
     const { id } = useParams();
 
-    const query = useLibrary();
+    const { snapshot, loading, error, retry } = useLibrary();
 
-    const item = query.data?.items.find((item) => item.id === id);
+    const item = snapshot?.items.find((item) => item.id === id);
 
     if (!item) {
         return (
@@ -236,11 +236,18 @@ export function TitlePage() {
                 <Link to="/" className="text-primary">
                     Back to library
                 </Link>
-                <p className="mt-4">
-                    {query.isPending || query.data?.scanning
-                        ? 'Loading title…'
-                        : 'Title not found. Rescan the library.'}
-                </p>
+                {error ? (
+                    <p className="mt-4" role="alert">
+                        Could not load library.{' '}
+                        <Button onClick={retry}>Retry</Button>
+                    </p>
+                ) : (
+                    <p className="mt-4">
+                        {loading || snapshot?.scanning
+                            ? 'Loading title…'
+                            : 'Title not found. Rescan the library.'}
+                    </p>
+                )}
             </div>
         );
     }
