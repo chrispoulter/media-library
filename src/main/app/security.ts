@@ -2,6 +2,12 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import type { IpcMainInvokeEvent, WebContents } from 'electron';
 
+function rendererPath(file: string) {
+    // fileURLToPath may change the drive letter's case on Windows.
+    // Preserve the rest of the path (including case-sensitive directory names).
+    return resolve(file).replace(/^[a-z]:/i, (drive) => drive.toUpperCase());
+}
+
 export function isTrustedUrl(
     url: string,
     rendererFile: string,
@@ -21,7 +27,7 @@ export function isTrustedUrl(
 
         return (
             actual.protocol === 'file:' &&
-            resolve(fileURLToPath(actual)) === resolve(rendererFile)
+            rendererPath(fileURLToPath(actual)) === rendererPath(rendererFile)
         );
     } catch {
         return false;

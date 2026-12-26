@@ -9,8 +9,7 @@
         "noEmit": true,
         "skipLibCheck": true,
         "verbatimModuleSyntax": true,
-        "composite": true,
-        "paths": { "@/*": ["./src/renderer/src/*"] }
+        "composite": true
     },
     "include": ["src/renderer/src/**/*", "src/shared/**/*"]
 }
