@@ -175,11 +175,6 @@ export function LibraryPage({ mode }: { mode: LibraryMode }) {
                     {warning}
                 </p>
             ))}
-            {snapshot?.metadataStatus && (
-                <p className="text-xs text-muted-foreground" role="status">
-                    {snapshot.metadataStatus}
-                </p>
-            )}
             {content}
         </div>
     );
