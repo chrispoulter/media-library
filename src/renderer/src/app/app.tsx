@@ -4,6 +4,7 @@ import { AppTheme } from './theme';
 import { AppLayout } from '../layouts/app-layout';
 import { LibraryPage, TitlePage } from '../features/library/library-page';
 import { LibrarySync } from '../features/library/use-library';
+import { UpdateSync } from '../features/settings/use-updates';
 import { SettingsPage } from '../features/settings/settings-page';
 import { AboutPage } from '../features/about/about-page';
 
@@ -16,6 +17,7 @@ export function App() {
         <QueryClientProvider client={queryClient}>
             <AppTheme />
             <LibrarySync />
+            <UpdateSync />
             <HashRouter>
                 <Routes>
                     <Route element={<AppLayout />}>
