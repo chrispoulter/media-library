@@ -23,6 +23,7 @@
 - Avoid speculative abstractions, unnecessary settings and new dependencies without a concrete need.
 - Separate responsibilities when it improves readability, not merely to reduce file length.
 - Preserve sandboxing, context isolation, IPC validation and encrypted credentials.
+- Keep live IPC state in the app-level React providers. Use TanStack Query for ordinary request/response operations.
 - Keep metadata caching and IPC progress updates efficient. Do not cache transient failures as successful searches.
 - Test application behaviour and regressions rather than third-party library internals.
 

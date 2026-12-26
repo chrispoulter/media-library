@@ -7,12 +7,11 @@ import {
     screen,
     waitFor,
 } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 import type { UpdateState } from '../../../../shared/contracts';
 import { UpdateCard } from './update-card';
-import { UpdateSync } from './use-updates';
+import { UpdateProvider } from './update-provider';
 
 vi.mock('sonner', () => ({
     toast: { info: vi.fn(), dismiss: vi.fn(), error: vi.fn() },
@@ -42,14 +41,8 @@ function setup(initial: Promise<UpdateState>) {
 
     vi.stubGlobal('api', { updates });
 
-    const client = new QueryClient({
-        defaultOptions: { queries: { retry: false } },
-    });
     const view = (settings: boolean) => (
-        <QueryClientProvider client={client}>
-            <UpdateSync />
-            {settings && <UpdateCard />}
-        </QueryClientProvider>
+        <UpdateProvider>{settings && <UpdateCard />}</UpdateProvider>
     );
 
     return {
@@ -109,6 +102,24 @@ describe('application update state', () => {
         });
         expect((check as HTMLButtonElement).disabled).toBe(false);
         expect(updates.get).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps a live update when the initial request fails later', async () => {
+        let reject!: (error: Error) => void;
+        const { view, publish } = setup(
+            new Promise((_, fail) => {
+                reject = fail;
+            })
+        );
+        render(view(true));
+
+        publish({ status: 'ready', version: '2.0.0' });
+        await act(async () => reject(new Error('IPC unavailable')));
+
+        expect(
+            await screen.findByRole('button', { name: 'Restart and install' })
+        ).toBeTruthy();
+        expect(screen.queryByText('Could not read update status.')).toBeNull();
     });
 
     it('does not overwrite an update event with an older initial response', async () => {
