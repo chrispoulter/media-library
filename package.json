@@ -30,8 +30,6 @@
     "dependencies": {
         "@hookform/resolvers": "^7.0.27",
         "@tanstack/react-query": "^5.108.9",
-        "class-variance-authority": "^0.7.1",
-        "clsx": "^2.1.1",
         "electron-log": "^5.4.4",
         "electron-store": "^12.0.0",
         "electron-updater": "^6.8.11",
@@ -61,7 +59,6 @@
         "eslint-plugin-react-hooks": "^7.1.1",
         "globals": "^17.15.1",
         "jsdom": "^31.3.0",
-        "png-to-ico": "^3.0.1",
         "png2icons": "^2.0.1",
         "prettier": "^3.10.3",
         "prettier-plugin-tailwindcss": "^0.8.1",
