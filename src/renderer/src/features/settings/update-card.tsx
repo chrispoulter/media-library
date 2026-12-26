@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react';
 import { Button } from '../../components/ui/button';
 import { runUpdateAction, useUpdates } from './use-updates';
 
 export function UpdateCard() {
-    const { data, isError } = useUpdates();
+    const { data, isError, isFetching, refetch } = useUpdates();
 
     const status = data?.status ?? 'idle';
 
@@ -16,6 +17,46 @@ export function UpdateCard() {
         ready: 'Update ready. Restart to install.',
         error: data?.message ?? 'Update check failed.',
     };
+
+    let action: ReactNode = null;
+
+    if (isError && !data) {
+        action = (
+            <Button
+                variant="outline"
+                disabled={isFetching}
+                onClick={() => void refetch()}
+            >
+                Retry
+            </Button>
+        );
+    } else if (status === 'available') {
+        action = (
+            <Button
+                onClick={() => runUpdateAction(window.api.updates.download)}
+            >
+                Download update
+            </Button>
+        );
+    } else if (status === 'ready') {
+        action = (
+            <Button onClick={() => runUpdateAction(window.api.updates.install)}>
+                Restart and install
+            </Button>
+        );
+    } else if (status !== 'disabled') {
+        action = (
+            <Button
+                variant="outline"
+                disabled={
+                    !data || status === 'checking' || status === 'downloading'
+                }
+                onClick={() => runUpdateAction(window.api.updates.check)}
+            >
+                Check for updates
+            </Button>
+        );
+    }
 
     return (
         <section className="rounded-xl border border-border bg-card p-5">
@@ -32,41 +73,7 @@ export function UpdateCard() {
                     max={100}
                 />
             )}
-            {status !== 'disabled' && (
-                <div className="mt-4">
-                    {status === 'available' ? (
-                        <Button
-                            onClick={() =>
-                                runUpdateAction(window.api.updates.download)
-                            }
-                        >
-                            Download update
-                        </Button>
-                    ) : status === 'ready' ? (
-                        <Button
-                            onClick={() =>
-                                runUpdateAction(window.api.updates.install)
-                            }
-                        >
-                            Restart and install
-                        </Button>
-                    ) : (
-                        <Button
-                            variant="outline"
-                            disabled={
-                                !data ||
-                                status === 'checking' ||
-                                status === 'downloading'
-                            }
-                            onClick={() =>
-                                runUpdateAction(window.api.updates.check)
-                            }
-                        >
-                            Check for updates
-                        </Button>
-                    )}
-                </div>
-            )}
+            {action && <div className="mt-4">{action}</div>}
         </section>
     );
 }
