@@ -7,7 +7,6 @@
         "noEmit": true,
         "skipLibCheck": true,
         "types": ["node"],
-        "esModuleInterop": true,
         "verbatimModuleSyntax": true,
         "composite": true
     },
