@@ -77,6 +77,8 @@ npm run test:e2e
 
 The end-to-end tests build and launch the Electron application using Playwright and require a desktop-capable environment. On headless Linux, run `xvfb-run -a npm run test:e2e`. Automated tests do not call TMDB or open external media players.
 
+Focus tests on critical application behaviour: media scanning and matching, caching, playback, settings, security, updates and core user journeys. Prefer meaningful regression tests over coverage targets, tests of third-party UI components or assertions tied to internal implementation details. Verify the packaged installer, real update delivery and playback manually.
+
 ## Build
 
 ```bash

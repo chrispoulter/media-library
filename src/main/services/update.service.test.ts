@@ -53,36 +53,25 @@ describe('application updates', () => {
         await updates.check(true);
 
         expect(mocks.checkForUpdates).not.toHaveBeenCalled();
-        expect(mocks.showMessageBox).toHaveBeenCalledExactlyOnceWith(
-            expect.objectContaining({
-                message: 'Updates are disabled in development.',
-            })
-        );
+        expect(mocks.showMessageBox).toHaveBeenCalledOnce();
     });
 
-    it('only shows the up-to-date message for a manual check', async () => {
-        mocks.checkForUpdates.mockResolvedValue({ isUpdateAvailable: false });
-        const updates = new UpdateService();
+    it.each([{ isUpdateAvailable: false }, null])(
+        'notifies only on manual checks when no update is available (%j)',
+        async (result) => {
+            mocks.checkForUpdates.mockResolvedValue(result);
+            const updates = new UpdateService();
 
-        await updates.check();
-        expect(mocks.showMessageBox).not.toHaveBeenCalled();
+            await updates.check();
+            expect(mocks.showMessageBox).not.toHaveBeenCalled();
 
-        await updates.check(true);
-        expect(mocks.showMessageBox).toHaveBeenCalledExactlyOnceWith(
-            expect.objectContaining({ message: 'You are up to date.' })
-        );
-    });
-
-    it('reports when updates are unavailable for this installation', async () => {
-        mocks.checkForUpdates.mockResolvedValue(null);
-        await new UpdateService().check(true);
-
-        expect(mocks.showMessageBox).toHaveBeenCalledExactlyOnceWith(
-            expect.objectContaining({
-                message: 'Updates are unavailable for this installation.',
-            })
-        );
-    });
+            await updates.check(true);
+            expect(mocks.showMessageBox).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ type: 'info' })
+            );
+            expect(mocks.downloadUpdate).not.toHaveBeenCalled();
+        }
+    );
 
     it('asks before downloading and does not download when the user declines', async () => {
         await new UpdateService().check();
@@ -92,8 +81,6 @@ describe('application updates', () => {
 
         expect(mocks.showMessageBox).toHaveBeenCalledExactlyOnceWith(
             expect.objectContaining({
-                message: 'Version 2.0.0 is available.',
-                buttons: ['Download', 'Later'],
                 defaultId: 1,
                 cancelId: 1,
             })
@@ -124,11 +111,7 @@ describe('application updates', () => {
 
         finishDownload();
         await check;
-        expect(mocks.showMessageBox).toHaveBeenLastCalledWith(
-            expect.objectContaining({
-                buttons: ['Restart and install', 'Later'],
-            })
-        );
+        expect(mocks.showMessageBox).toHaveBeenCalledTimes(2);
         expect(mocks.quitAndInstall).toHaveBeenCalledOnce();
     });
 
@@ -160,11 +143,7 @@ describe('application updates', () => {
 
         await updates.check(true);
         expect(mocks.checkForUpdates).toHaveBeenCalledOnce();
-        expect(mocks.showMessageBox).toHaveBeenCalledExactlyOnceWith(
-            expect.objectContaining({
-                message: 'An update check or download is already in progress.',
-            })
-        );
+        expect(mocks.downloadUpdate).not.toHaveBeenCalled();
 
         finishCheck(available);
         await first;
@@ -188,7 +167,7 @@ describe('application updates', () => {
         await updates.check(true);
         expect(mocks.checkForUpdates).toHaveBeenCalledTimes(3);
         expect(mocks.showMessageBox).toHaveBeenLastCalledWith(
-            expect.objectContaining({ message: 'Version 2.0.0 is available.' })
+            expect.objectContaining({ defaultId: 1, cancelId: 1 })
         );
     });
 

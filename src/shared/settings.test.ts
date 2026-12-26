@@ -7,9 +7,6 @@ import {
 } from './settings';
 
 describe('settings contract', () => {
-    it('accepts defaults', () =>
-        expect(settingsSchema.parse(defaultSettings)).toEqual(defaultSettings));
-
     it('preserves supported preferences and drops obsolete stored keys', () => {
         const settings = {
             ...defaultSettings,

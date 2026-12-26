@@ -12,7 +12,6 @@ interface SampleLibrary {
     userData: string;
     movies: string;
     tv: string;
-    posterFile: string;
     configure(): Promise<void>;
 }
 
@@ -76,7 +75,6 @@ export const test = base.extend<{
                 userData,
                 movies,
                 tv,
-                posterFile,
                 async configure() {
                     await writeFile(
                         join(userData, 'settings.json'),

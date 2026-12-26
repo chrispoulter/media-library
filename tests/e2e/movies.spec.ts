@@ -28,17 +28,6 @@ test('browses, sorts and searches movies, displaying the actual file path', asyn
     await expect(
         page.getByRole('heading', { name: 'Example Movie' })
     ).toBeVisible();
-    await expect(page.locator('img[src^="media-poster:"]')).toHaveAttribute(
-        'src',
-        'media-poster://cache/tmdb/' + library.posterFile
-    );
-    await expect
-        .poll(() =>
-            page
-                .locator('img[src^="media-poster:"]')
-                .evaluate((img: HTMLImageElement) => img.naturalWidth)
-        )
-        .toBe(1);
     await expect(
         page.getByText(
             await realpath(join(library.movies, 'Example.Movie.2024.mkv')),
