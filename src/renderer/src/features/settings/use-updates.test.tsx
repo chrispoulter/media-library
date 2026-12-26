@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+    act,
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
@@ -85,6 +92,23 @@ describe('application update state', () => {
         expect(updates.subscribe).toHaveBeenCalledTimes(1);
         result.unmount();
         expect(unsubscribe).toHaveBeenCalledOnce();
+    });
+
+    it('allows retrying when the initial update status request fails', async () => {
+        const { view, updates } = setup(Promise.resolve({ status: 'idle' }));
+        updates.get.mockRejectedValueOnce(new Error('IPC unavailable'));
+
+        render(view(true));
+
+        const retry = await screen.findByRole('button', { name: 'Retry' });
+        expect(screen.getByText('Could not read update status.')).toBeTruthy();
+        fireEvent.click(retry);
+
+        const check = await screen.findByRole('button', {
+            name: 'Check for updates',
+        });
+        expect((check as HTMLButtonElement).disabled).toBe(false);
+        expect(updates.get).toHaveBeenCalledTimes(2);
     });
 
     it('does not overwrite an update event with an older initial response', async () => {

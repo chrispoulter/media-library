@@ -30,6 +30,25 @@ const normalise = (value: string) =>
         .replace(/&/g, 'and')
         .replace(/[^\p{L}\p{N}]/gu, '');
 
+// Known alternate titles that TMDB may return under a different canonical name.
+const movieAliases: Record<string, string> = {
+    '12 Monkeys': 'Twelve Monkeys',
+    'Indiana Jones and the Raiders of the Lost Ark': 'Raiders of the Lost Ark',
+    "John Carpenter's Vampires": 'Vampires',
+    'Mulholland Dr': 'Mulholland Drive',
+    'Star Wars - A New Hope': 'Star Wars',
+    'Star Wars - Attack of the Clones':
+        'Star Wars: Episode II - Attack of the Clones',
+    'Star Wars - Return of the Jedi': 'Return of the Jedi',
+    'Star Wars - Revenge of the Sith':
+        'Star Wars: Episode III - Revenge of the Sith',
+    'Star Wars - The Empire Strikes Back': 'The Empire Strikes Back',
+    'Star Wars - The Phantom Menace':
+        'Star Wars: Episode I - The Phantom Menace',
+    'Super Mario Bros Movie': 'The Super Mario Bros. Movie',
+    'X-Men 2': 'X2',
+};
+
 const releaseYear = (item: MetadataSearchItem, candidate: Candidate) =>
     (item.kind === 'movie'
         ? candidate.release_date
@@ -74,14 +93,28 @@ export function selectMetadata(
 
     const name = normalise(item.name);
 
-    const exact = results.find((candidate) =>
-        (item.kind === 'movie'
-            ? [candidate.title, candidate.original_title]
-            : [candidate.name, candidate.original_name]
-        ).some((title) => title && normalise(title) === name)
-    );
+    function findByTitle(name: string) {
+        return results.find((candidate) => {
+            const titles =
+                item.kind === 'movie'
+                    ? [candidate.title, candidate.original_title]
+                    : [candidate.name, candidate.original_name];
 
-    const selected = exact ?? results[0];
+            return titles.some((title) => title && normalise(title) === name);
+        });
+    }
+
+    let selected = findByTitle(name);
+
+    if (!selected && item.kind === 'movie') {
+        const alias = Object.entries(movieAliases).find(
+            ([title]) => normalise(title) === name
+        );
+
+        if (alias) {
+            selected = findByTitle(normalise(alias[1]));
+        }
+    }
 
     if (!selected) {
         return undefined;

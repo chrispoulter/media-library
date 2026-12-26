@@ -125,8 +125,38 @@ describe('TMDB search', () => {
         ).toBeUndefined();
     });
 
-    // Representative mocked TMDB results: the search endpoint recognises alternate
-    // titles even though it returns the canonical title in its response.
+    it('does not accept an unrelated result even if its release year matches', () => {
+        const result = selectMetadata(
+            { kind: 'movie', name: 'Dune', year: '2021' },
+            { results: [{ title: 'Another Dune', release_date: '2021-01-01' }] }
+        );
+
+        expect(result).toBeUndefined();
+    });
+
+    it('does not accept an unrelated TV result when the year is unknown', () => {
+        const result = selectMetadata(
+            { kind: 'tv', name: 'The Office' },
+            {
+                results: [
+                    { name: 'Office Space', first_air_date: '2024-01-01' },
+                ],
+            }
+        );
+
+        expect(result).toBeUndefined();
+    });
+
+    it('does not let an alternate title override a release year', () => {
+        const result = selectMetadata(
+            { kind: 'movie', name: 'X-Men 2', year: '2003' },
+            { results: [{ title: 'X2', release_date: '2020-01-01' }] }
+        );
+
+        expect(result).toBeUndefined();
+    });
+
+    // Known alternate titles must still match even when TMDB ranks another result first.
     it.each([
         ['12 Monkeys.mp4', 'Twelve Monkeys', '1995'],
         [
@@ -160,20 +190,20 @@ describe('TMDB search', () => {
         ],
         ['Super Mario Bros Movie.mkv', 'The Super Mario Bros. Movie', '2023'],
         ['X-Men 2 (2003).mp4', 'X2', '2003'],
-    ])('uses TMDB-ranked alternate title for %s', (filename, title, year) => {
+    ])('matches known alternate title for %s', (filename, title, year) => {
         const item = { kind: 'movie' as const, ...parseMovie(filename) };
 
         const result = selectMetadata(item, {
             results: [
                 {
-                    title,
-                    release_date: year + '-01-01',
-                    poster_path: '/correct.jpg',
-                },
-                {
                     title: 'Other result',
                     release_date: year + '-01-01',
                     poster_path: '/other.jpg',
+                },
+                {
+                    title,
+                    release_date: year + '-01-01',
+                    poster_path: '/correct.jpg',
                 },
             ],
         });
