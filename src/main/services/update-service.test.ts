@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import updater from 'electron-updater';
-import { UpdateService } from './update.service';
+import { UpdateService } from './update-service';
 
 const mocks = vi.hoisted(() => ({
     app: { isPackaged: true },

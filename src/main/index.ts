@@ -3,16 +3,16 @@ import { mkdirSync } from 'node:fs';
 import { app, BrowserWindow, protocol } from 'electron';
 import { appConfig } from '../shared/app-config';
 import { initLogger, log } from './infrastructure/logger';
-import { SettingsService } from './services/settings.service';
-import { UpdateService } from './services/update.service';
+import { SettingsService } from './services/settings-service';
+import { UpdateService } from './services/update-service';
 import { createWindow } from './app/window';
-import { LibraryService } from './services/library.service';
+import { LibraryService } from './services/library-service';
 import { channels } from '../shared/contracts';
 import { registerHandlers } from './ipc';
 import { PosterCache, posterScheme } from './services/poster-cache';
 import { TmdbMetadataProvider } from './services/metadata/tmdb-metadata-provider';
 import { MetadataStore } from './services/metadata/metadata-store';
-import { MetadataService } from './services/metadata/metadata.service';
+import { MetadataService } from './services/metadata/metadata-service';
 
 protocol.registerSchemesAsPrivileged([
     { scheme: posterScheme, privileges: { standard: true, secure: true } },

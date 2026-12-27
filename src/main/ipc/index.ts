@@ -1,10 +1,10 @@
 import { app, dialog, ipcMain, type WebContents } from 'electron';
 import { z } from 'zod';
 
-import type { LibraryService } from '../services/library.service';
+import type { LibraryService } from '../services/library-service';
 import { channels } from '../../shared/contracts';
-import type { SettingsService } from '../services/settings.service';
-import type { UpdateService } from '../services/update.service';
+import type { SettingsService } from '../services/settings-service';
+import type { UpdateService } from '../services/update-service';
 import { log, openLogs } from '../infrastructure/logger';
 import { assertTrustedSender } from '../app/security';
 

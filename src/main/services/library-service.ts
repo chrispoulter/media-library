@@ -6,10 +6,10 @@ import type {
     LibraryChange,
     RefreshMode,
 } from '../../shared/library';
-import type { SettingsService } from './settings.service';
+import type { SettingsService } from './settings-service';
 import { isVideo, isWithin, scanMedia, type Playable } from './media-scanner';
 import { log } from '../infrastructure/logger';
-import type { MetadataService } from './metadata/metadata.service';
+import type { MetadataService } from './metadata/metadata-service';
 
 export class LibraryService {
     private snapshot: LibrarySnapshot = {
