@@ -1,6 +1,5 @@
 import { app, dialog, ipcMain, type WebContents } from 'electron';
 import { z } from 'zod';
-
 import type { LibraryService } from '../services/library-service';
 import { channels } from '../../shared/contracts';
 import type { SettingsService } from '../services/settings-service';

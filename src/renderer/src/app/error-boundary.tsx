@@ -1,5 +1,4 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-
 import { Button } from '@/components/ui/button';
 
 export class ErrorBoundary extends Component<
