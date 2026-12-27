@@ -1,11 +1,11 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppTheme } from './theme';
-import { AppLayout } from '../layouts/app-layout';
-import { LibraryPage } from '../features/library/library-page';
-import { TitlePage } from '../features/library/title-page';
-import { LibraryProvider } from '../features/library/library-provider';
-import { SettingsPage } from '../features/settings/settings-page';
+import { AppLayout } from '@/layouts/app-layout';
+import { LibraryPage } from '@/features/library/library-page';
+import { TitlePage } from '@/features/library/title-page';
+import { LibraryProvider } from '@/features/library/library-provider';
+import { SettingsPage } from '@/features/settings/settings-page';
 
 const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

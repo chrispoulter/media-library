@@ -5,10 +5,7 @@ import {
     useState,
     type ReactNode,
 } from 'react';
-import type {
-    LibraryChange,
-    LibrarySnapshot,
-} from '../../../../shared/library';
+import type { LibraryChange, LibrarySnapshot } from '@shared/library';
 
 interface LibraryState {
     snapshot?: LibrarySnapshot;

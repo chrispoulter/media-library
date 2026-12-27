@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { Toaster } from 'sonner';
 
-import { useSettings } from '../features/settings/use-settings';
+import { useSettings } from '@/features/settings/use-settings';
 
 const systemThemeQuery = '(prefers-color-scheme: dark)';
 

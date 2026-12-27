@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Play } from 'lucide-react';
-import type { Episode } from '../../../../shared/library';
-import { Button } from '../../components/ui/button';
+import type { Episode } from '@shared/library';
+import { Button } from '@/components/ui/button';
 import { useLibrary } from './library-provider';
 import { Poster } from './poster';
 import { playMedia } from './play-media';

@@ -1,9 +1,9 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { Film, Clock, Tv, Settings } from 'lucide-react';
 import appIcon from '../../../../resources/icon.png';
-import { appConfig } from '../../../shared/app-config';
-import { useLibrary } from '../features/library/library-provider';
-import { cn } from '../lib/utils';
+import { appConfig } from '@shared/app-config';
+import { useLibrary } from '@/features/library/library-provider';
+import { cn } from '@/lib/utils';
 
 const nav = [
     { to: '/', name: 'Recently added', icon: Clock },

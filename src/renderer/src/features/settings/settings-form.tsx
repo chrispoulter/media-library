@@ -1,8 +1,8 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { settingsSchema, type Settings } from '../../../../shared/settings';
-import { Button } from '../../components/ui/button';
+import { settingsSchema, type Settings } from '@shared/settings';
+import { Button } from '@/components/ui/button';
 import { useSaveSettings } from './use-settings';
 
 type MediaFolder = 'moviesDirectory' | 'tvShowsDirectory';

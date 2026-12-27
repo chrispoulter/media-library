@@ -2,8 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { RefreshCw, Search, FolderOpen } from 'lucide-react';
 import { toast } from 'sonner';
-import type { MediaItem } from '../../../../shared/library';
-import { Button } from '../../components/ui/button';
+import type { MediaItem } from '@shared/library';
+import { Button } from '@/components/ui/button';
 import { useLibrary } from './library-provider';
 import { MediaCard } from './media-card';
 

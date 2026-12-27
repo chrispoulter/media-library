@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Play } from 'lucide-react';
-import type { MediaItem } from '../../../../shared/library';
-import { Button } from '../../components/ui/button';
+import type { MediaItem } from '@shared/library';
+import { Button } from '@/components/ui/button';
 import { Poster } from './poster';
 import { playMedia } from './play-media';
 
