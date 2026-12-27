@@ -6,8 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LibraryChange, MediaItem, Metadata } from '../../shared/library';
 import { defaultSettings } from '../../shared/settings';
 import { scanMedia, type Playable } from './media-scanner';
-import { LibraryService } from './library.service';
-import { MetadataService } from './metadata/metadata.service';
+import { LibraryService } from './library-service';
+import { MetadataService } from './metadata/metadata-service';
 import {
     MetadataRequestError,
     type MetadataProvider,
