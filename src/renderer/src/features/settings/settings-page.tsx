@@ -1,4 +1,4 @@
-import { Button } from '../../components/ui/button';
+import { Button } from '@/components/ui/button';
 import { useSettings } from './use-settings';
 import { SettingsForm } from './settings-form';
 import { MetadataSettings } from './metadata-settings';

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Film, Tv } from 'lucide-react';
-import type { MediaItem } from '../../../../shared/library';
+import type { MediaItem } from '@shared/library';
 
 export function Poster({ item }: { item: MediaItem }) {
     const [failed, setFailed] = useState(false);

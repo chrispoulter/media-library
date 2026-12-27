@@ -23,6 +23,7 @@ export default defineConfig({
         },
     },
     renderer: {
+        resolve: { tsconfigPaths: true },
         build: { minify: true },
         plugins: [
             react(),

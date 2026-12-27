@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { RefreshMode } from '../../../../shared/library';
-import { Button } from '../../components/ui/button';
+import type { RefreshMode } from '@shared/library';
+import { Button } from '@/components/ui/button';
 
 async function refreshMetadata(mode: RefreshMode) {
     try {

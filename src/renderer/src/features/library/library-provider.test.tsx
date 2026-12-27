@@ -8,10 +8,7 @@ import {
     screen,
 } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import type {
-    LibraryChange,
-    LibrarySnapshot,
-} from '../../../../shared/library';
+import type { LibraryChange, LibrarySnapshot } from '@shared/library';
 import { LibraryProvider, useLibrary } from './library-provider';
 
 afterEach(() => {
