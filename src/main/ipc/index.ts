@@ -12,17 +12,10 @@ export function registerHandlers(deps: {
     library: LibraryService;
     updates: UpdateService;
     getContents: () => WebContents | undefined;
-    rendererFile: string;
-    devUrl?: string;
 }) {
     const handle = (channel: string, handler: (input: unknown) => unknown) => {
         ipcMain.handle(channel, async (event, input: unknown) => {
-            assertTrustedSender(
-                event,
-                deps.getContents(),
-                deps.rendererFile,
-                deps.devUrl
-            );
+            assertTrustedSender(event, deps.getContents());
 
             return handler(input);
         });

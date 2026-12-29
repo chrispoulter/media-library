@@ -107,8 +107,6 @@ if (!lock) {
                 library,
                 updates,
                 getContents: () => window?.webContents,
-                rendererFile,
-                devUrl,
             });
 
             const open = () => {
