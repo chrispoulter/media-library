@@ -152,7 +152,7 @@ The application uses the `media-library-dev` subdirectory in development and `Me
 | `posters/`               | Downloaded poster images                    |
 | `logs/main.log`          | Application, scanning and metadata activity |
 
-Logs rotate at approximately 5 MB, retaining one previous file (`main.old.log`). For detailed per-title metadata diagnostics, launch the application with the environment variable `MEDIA_LIBRARY_LOG_LEVEL=debug`. Logs may contain media titles and poster filenames, but not provider credentials. Review them before sharing.
+Logs rotate at approximately 5 MB, retaining one previous file (`main.old.log`). Set the environment variable `MEDIA_LIBRARY_LOG_LEVEL` to `error`, `warn`, `info` (default) or `debug` before launching the application to control what is written to the log file. Use `debug` for detailed per-title metadata diagnostics. Logs may contain media titles and poster filenames, but not provider credentials. Review them before sharing.
 
 ## Project Structure
 
