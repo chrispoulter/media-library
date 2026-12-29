@@ -40,7 +40,7 @@ A desktop application for organizing and browsing your personal collection of mo
 
 ## Project Setup
 
-Use the Node.js version specified in `.nvmrc` (currently 26). CI and release workflows read the same file, and `package.json` declares the supported major version.
+Use the Node.js version specified in `.nvmrc` (currently 26). The CI workflow reads the same file, and `package.json` declares the supported major version.
 
 ### Install
 
@@ -90,7 +90,7 @@ npm run build:mac
 npm run build:linux
 ```
 
-Build output is written to `dist/`. Build on the operating system you are targeting. CI checks and tests each branch on Ubuntu; the release workflow builds and packages on Windows, macOS and Linux.
+Build output is written to `dist/`. Build on the operating system you are targeting. The CI workflow checks and tests each branch on Ubuntu, and packages releases for Windows only. macOS and Linux packages can be built locally.
 
 ## How Media Scanning Works
 
@@ -175,36 +175,29 @@ src/
 └── shared/               # Shared contracts, types and validation
 scripts/                  # Sample media and icon generators
 tests/e2e/                # Playwright desktop tests
-.github/workflows/        # CI and release workflows
+.github/workflows/        # CI/release and Claude Code workflows
 ```
 
 The main process handles filesystem access and network requests. The renderer runs with context isolation and sandboxing enabled and communicates with the main process through the preload IPC bridge.
 
 ## Releases
 
-The release workflow runs automatically when a version tag is pushed. It builds the following packages on native runners, then publishes all assets and electron-updater metadata in one GitHub Release:
+Pushing a version tag runs the CI workflow, which checks and tests the tagged commit, builds the Windows installers, then publishes them with the electron-updater metadata in a GitHub Release. Nothing is published if a check or test fails.
 
-| Platform | Architectures                       | Packages       |
-| -------- | ----------------------------------- | -------------- |
-| Windows  | x64, ARM64                          | NSIS installer |
-| macOS    | Universal (Intel and Apple Silicon) | DMG, ZIP       |
-| Linux    | x64                                 | AppImage, DEB  |
-
-Unit and end-to-end tests run in CI, not during release packaging. Confirm CI has passed for the commit you intend to tag.
-
-You can also run the Release workflow manually from GitHub Actions to build installers without publishing a release. Manual builds use a version such as `1.0.0-ci.42`, based on the package version and workflow run number, and are available as workflow artifacts.
+| Platform | Architectures | Packages       |
+| -------- | ------------- | -------------- |
+| Windows  | x64, ARM64    | NSIS installer |
 
 ```bash
 git tag v1.0.0
 git push origin v1.0.0
 ```
 
-Use a new version tag for each release. No additional repository secrets are required for unsigned or ad-hoc-signed test builds. Configure these optional repository secrets for signed distribution:
+Use a new version tag for each release.
 
-- Windows: `CSC_LINK` and `CSC_KEY_PASSWORD`.
-- macOS: `MAC_CSC_LINK` and `MAC_CSC_KEY_PASSWORD` for a Developer ID Application certificate; `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` for notarization.
+You can also run the CI workflow manually from GitHub Actions to build installers without publishing a release. Manual builds use a version such as `1.0.0-ci.42`, based on the package version and workflow run number, and are available as workflow artifacts.
 
-Without a Mac signing certificate, the workflow creates ad-hoc-signed builds for testing. These are not suitable for general distribution or automatic updates. macOS requires Developer ID signing and notarization for normal distribution; automatic updates require a properly signed application. Unsigned Windows installers may display security warnings.
+To sign the installers, configure the optional `CSC_LINK` and `CSC_KEY_PASSWORD` repository secrets. Unsigned installers may display security warnings.
 
 Automatic updates require the installed application to be able to access the release feed. Private repositories require an authorized update distribution strategy; do not embed a GitHub access token in the application. Development builds do not check for updates.
 

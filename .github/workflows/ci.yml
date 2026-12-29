@@ -3,6 +3,7 @@ name: CI
 on:
     push:
         branches: ['**']
+        tags: ['v*.*.*']
         paths-ignore:
             - '**.md'
             - '.vscode/**'
@@ -12,13 +13,15 @@ on:
 
 concurrency:
     group: ${{ github.workflow }}-${{ github.ref }}
-    cancel-in-progress: true
+    # Never interrupt a release part-way through.
+    cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions:
     contents: read
 
 jobs:
     check:
+        name: Check & test
         runs-on: ubuntu-latest
         steps:
             - name: Checkout repository
@@ -47,3 +50,75 @@ jobs:
 
             - name: Build and run end-to-end tests
               run: xvfb-run -a npm run test:e2e
+
+    package:
+        name: Package Windows
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        needs: check
+        runs-on: windows-latest
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: npm
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Set version
+              shell: bash
+              run: |
+                  if [[ "$GITHUB_REF_TYPE" == 'tag' ]]; then
+                      if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                          echo 'Expected vX.Y.Z' >&2
+                          exit 1
+                      fi
+                      version="${GITHUB_REF_NAME#v}"
+                  else
+                      version="$(node -p "require('./package.json').version.split(/[+-]/)[0]")-ci.$GITHUB_RUN_NUMBER"
+                  fi
+                  npm version "$version" --no-git-tag-version --allow-same-version
+
+            - name: Build application
+              run: npm run build
+
+            - name: Package installers
+              env:
+                  CSC_LINK: ${{ secrets.CSC_LINK }}
+                  CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+              run: npx electron-builder --win --x64 --arm64 --publish never
+
+            # electron-updater reads latest.yml and the blockmaps from the release.
+            - name: Upload release artifacts
+              uses: actions/upload-artifact@v7
+              with:
+                  name: media-library-win
+                  path: |
+                      dist/*.exe
+                      dist/*.blockmap
+                      dist/latest*.yml
+                  if-no-files-found: error
+
+    release:
+        name: GitHub release
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        needs: package
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - name: Download release artifacts
+              uses: actions/download-artifact@v8
+              with:
+                  name: media-library-win
+                  path: release
+
+            - name: Publish release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+              run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --generate-notes
