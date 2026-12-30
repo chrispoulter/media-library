@@ -141,7 +141,7 @@ Application data is stored in the operating system's standard application-data d
 - macOS: `~/Library/Application Support/`
 - Linux: `~/.config/` (or `$XDG_CONFIG_HOME`)
 
-The application uses the `media-library-dev` subdirectory in development and `Media Library` when installed.
+The application uses the `Media Library Dev` subdirectory in development and `Media Library` when installed.
 
 | File or directory        | Contents                                    |
 | ------------------------ | ------------------------------------------- |

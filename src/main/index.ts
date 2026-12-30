@@ -26,7 +26,7 @@ const testData = !app.isPackaged
 
 if (!app.isPackaged) {
     const devData =
-        testData ?? join(app.getPath('appData'), appConfig.dataName + '-dev');
+        testData ?? join(app.getPath('appData'), `${appConfig.name} Dev`);
 
     mkdirSync(devData, { recursive: true });
     app.setPath('userData', devData);
