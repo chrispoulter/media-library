@@ -6,6 +6,11 @@ on:
     push:
         branches: ['main']
         tags: ['v*.*.*']
+        paths-ignore:
+            - '**.md'
+            - '.vscode/**'
+            - '**/.gitignore'
+            - 'LICENSE'
     workflow_dispatch:
 
 concurrency:
